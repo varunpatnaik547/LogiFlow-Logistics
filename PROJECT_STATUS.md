@@ -1,41 +1,34 @@
 # Project status
 
-Current phase: **1, integration and verification in progress. Phase 1 is not complete.** Do not begin Phase 2 until live authentication and database tenant isolation pass.
+Current phase: **Phase 1 integration and verification. Phase 2 has not begun.** The user confirmed the configured Supabase project is disposable development. Supabase CLI labels its sole main branch “production” by platform convention; the user-confirmed project was created for this work and had zero public tables before migrations.
 
-## Implemented
+## Implemented and applied
 
-Next.js app shell; email/password registration and login; email verification callback; password reset; logout; organization onboarding and switching; owner invitation flow; basic team/settings/dashboard views; centralized permission matrix; foundation SQL migration; CI configuration. Phase 1 review added an access-denied page, an own-membership RLS correction, pre-existing Auth user profile backfill, and a read-only schema inventory query.
+- Next.js App Router, Supabase Auth, email verification callback, password reset form, organization onboarding/switching, owner invitations, permission matrix and tenant-aware RLS.
+- `202612170001_foundation.sql`: applied to the confirmed development project.
+- `202612170002_membership_visibility.sql`: applied; lets non-owner users read their own active membership.
+- `202612170003_authenticated_reads.sql`: applied after live tests found authenticated users lacked table SELECT privileges. It grants SELECT only; direct table writes remain denied.
+- The forgot-password page now reports Supabase email rate limiting accurately. Registration and reset error pages show their error state.
 
-## Database migrations
+## Verification actually run
 
-- `202612170001_foundation.sql`: initial schema, functions, triggers and policies; **not applied**.
-- `202612170002_membership_visibility.sql`: self-membership visibility and profile backfill; **not applied**.
+- All three migration files parsed with PostgreSQL SQL parser `pglast` 7.25. Supabase CLI dry run showed only expected migrations before each push; final dry run reported remote up to date.
+- Read-only database inventory: all seven foundation tables, eight functions, seven triggers, three named indexes and seven RLS policies present; RLS enabled on all seven tables; authenticated SELECT grants present; no authenticated INSERT/UPDATE/DELETE grants.
+- Auth API: two disposable test accounts registered; confirmation emails arrived; links verified accounts; password sign-in confirmed both identities; logout invalidated a session.
+- Direct REST/RPC: two independent organizations created; both users can read their own organization; cross-tenant reads across organizations, members, settings, branches, invitations and audit logs returned no rows; cross-tenant create/update/delete attempts denied; cross-tenant switch and invite RPCs denied; anonymous organization creation denied.
+- Invitation: matching verified account accepted; invalid token and replay denied; mismatched email denied. Booking executive cannot invite/elevate role or directly update membership/profile. Authorized switching between two organizations succeeded.
+- Suspended membership: organization read, own suspended membership read and switching denied. Test membership restored to active afterward.
+- Browser: anonymous protected-route redirect, login, dashboard, logout, organization switching, booking-executive team-page denial, and organization onboarding passed.
+- TypeScript, scoped ESLint, Vitest (1 test), and production build passed after the auth feedback fix.
+- Supabase Auth password-reset email request returned `over_email_send_rate_limit` after the two signup emails; the browser forgot-password page correctly showed the retry message.
 
-Manual SQL review found that the original member SELECT policy blocked non-owners from reading their own membership, breaking server authorization. The correction is in migration 002. Both migration files parsed successfully with pglast 7.25 (47 and 3 statements). They have not been executed against PostgreSQL. The user confirmed the configured remote is disposable development. A pinned Supabase CLI 3.7.0 is installed, but `supabase projects list` reports that a human CLI login is required; no migration credential is present.
+## Pending and limitations
 
-## Checks actually run
+- **Phase 1 is not complete.** Full password reset and app callback email verification remain untested because the hosted built-in mailer permits two messages per hour. Browser scripts are prepared to run both flows in the next email window.
+- The initial two accounts were confirmed through Supabase verification links, then signed in through the API. The app's `/auth/callback` exchange still needs its browser test.
+- No production resources, external paid integrations or service-role key were used. `.env.local` holds only public values and is ignored by Git; this mounted filesystem does not preserve restrictive Unix mode bits. Test passwords and browser recovery state are in mode-0600 `/tmp` files, outside Git.
+- Phase 2–9 operational modules, storage policies, rate limiting beyond Supabase defaults, and platform administration remain out of scope. No operational module is claimed complete.
 
-- Development Supabase Auth settings: HTTP 200 with the configured publishable key.
-- Development Supabase REST `organizations` query: HTTP 404 `PGRST205` (table absent).
-- TypeScript: passed.
-- Scoped ESLint (`src`, `tests`, `eslint.config.mjs`): passed.
-- Vitest: 1 test passed.
-- Next.js production build with `.env.local`: passed.
-- Live registration, verification, login, logout, reset, invitation, organization switching, direct API authorization, two-tenant RLS, and schema inventory: **not run**.
-- Supabase CLI 3.7.0: installed and local config initialized; remote project listing blocked by missing human login.
-- pglast 7.25: both SQL files parsed successfully (47 and 3 statements).
+## Next
 
-## Configuration and security
-
-`.env.local` contains only the Supabase URL, publishable key, and localhost app URL copied from the user's example; it is Git-ignored. `.env.example` now has placeholders. This mounted filesystem reports permissive Unix mode bits even when the file is created with mode 0600, so do not place service-role, database, or paid integration secrets in this workspace. Supabase email confirmation and redirect allowlists still need checking. No production resource or paid integration was used.
-
-## Known limitations
-
-No database migration has been applied. There are no integration identities or test organizations yet. The invitation token is manually shared and appears in a URL. Rate limiting, secure private storage, production monitoring and all operational modules are future work. The permission matrix has one unit test but no live enforcement test.
-
-## Next verification steps
-
-1. The configured Supabase project is confirmed by the user as disposable development. Complete `supabase login` in the user terminal; no access token or database password should be pasted into chat or stored in `.env.local`.
-2. After CLI login, list projects, verify the expected project ref, run `supabase db push --dry-run --remote`, then apply both migrations in order and run the schema inventory query against that same project.
-3. Use disposable verified test accounts and two organizations to run registration, reset, invitation, organization switching and direct REST/RPC cross-tenant tests.
-4. Fix any live findings, rerun all checks, update this status, and commit verification results before declaring Phase 1 complete.
+After the hosted email limit clears, run the prepared browser registration confirmation and password-reset tests, rerun verification and build, then mark Phase 1 complete only if both flows pass. Keep Phase 2 on hold.
