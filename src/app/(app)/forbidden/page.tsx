@@ -1,0 +1,1 @@
+export default function Forbidden() { return <div className="card p-8 max-w-xl"><h1 className="text-2xl font-bold">Access unavailable</h1><p className="text-slate-600 mt-3">Your account does not have permission to view this page. Contact your organization owner if you need access.</p></div>; }

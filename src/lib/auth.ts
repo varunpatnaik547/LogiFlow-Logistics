@@ -7,6 +7,6 @@ export async function requireMembership(permission: Permission) {
   const { data: profile } = await supabase.from('profiles').select('active_organization_id').eq('id', user.id).single();
   if (!profile?.active_organization_id) redirect('/onboarding');
   const { data: membership } = await supabase.from('organization_members').select('role,status,organization_id').eq('organization_id', profile.active_organization_id).eq('user_id', user.id).single();
-  if (!membership || membership.status !== 'active' || !can(membership.role as Role, permission)) redirect('/onboarding');
+  if (!membership || membership.status !== 'active' || !can(membership.role as Role, permission)) redirect('/forbidden');
   return { supabase, user, organizationId: membership.organization_id as string, role: membership.role as Role };
 }

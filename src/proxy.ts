@@ -9,7 +9,7 @@ export async function proxy(request: NextRequest) {
   });
   const { data: { user } } = await supabase.auth.getUser();
   const path = request.nextUrl.pathname;
-  if (!user && (path.startsWith('/dashboard') || path.startsWith('/onboarding') || path.startsWith('/settings') || path.startsWith('/members'))) return NextResponse.redirect(new URL('/login', request.url));
+  if (!user && (path.startsWith('/dashboard') || path.startsWith('/onboarding') || path.startsWith('/settings') || path.startsWith('/members') || path.startsWith('/forbidden'))) return NextResponse.redirect(new URL('/login', request.url));
   return response;
 }
-export const config = { matcher: ['/dashboard/:path*','/onboarding/:path*','/settings/:path*','/members/:path*'] };
+export const config = { matcher: ['/dashboard/:path*','/onboarding/:path*','/settings/:path*','/members/:path*','/forbidden/:path*'] };
