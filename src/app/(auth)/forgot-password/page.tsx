@@ -1,0 +1,2 @@
+import { AuthShell, Field } from '@/components/auth-form'; import { sendReset } from '@/app/actions';
+export default async function Forgot({ searchParams }: { searchParams: Promise<{ sent?: string }> }) { const { sent } = await searchParams; return <AuthShell title="Reset password" description="We’ll email a reset link if the address is registered.">{sent ? <p>Check your inbox for the reset link.</p> : <form action={sendReset}><Field name="email" label="Work email" type="email"/><button className="btn w-full">Send reset link</button></form>}</AuthShell>; }

@@ -1,0 +1,14 @@
+# Development roadmap
+
+- Phase 0: inspect workspace; plan schema, architecture, security and environment. Done.
+- Phase 1: Next.js, Supabase Auth, verified registration, organization creation/switching, member invitations, RLS, permissions, basic layout. In progress pending live Supabase verification.
+- Phase 2: customer, fleet, driver, vendor and branch CRUD; private document storage.
+- Phase 3: booking allocation, transactional assignment, trip state machine, LR numbering/PDF.
+- Phase 4: mobile driver portal, location updates, expenses, POD.
+- Phase 5: approvals, settlements, invoices, payments, trip contribution.
+- Phase 6: reports, exports, customer portal.
+- Phase 7: plans, entitlements, Razorpay sandbox, platform control plane.
+- Phase 8: approved mapping, GPS, notification and e-way integrations.
+- Phase 9: security tests, accessibility, performance, backups and deployment.
+
+Each phase requires reviewed migrations, actual tests, documentation and a scoped commit. MVP completion follows the end-to-end workflow in the original requirements.

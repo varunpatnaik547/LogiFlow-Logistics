@@ -1,0 +1,17 @@
+# Database schema and relationship plan
+
+## Phase 1 tables
+
+`profiles` has a one-to-one relation with `auth.users` and stores the active organization. `organizations` owns `organization_members`, `branches`, `organization_settings`, `organization_invitations`, and `audit_logs`. `(organization_id,user_id)` is the membership key. Active organization points to that pair. RLS permits authorized reads; writes use reviewed SQL functions. Invitation tokens are hashed at rest.
+
+## Planned phase 2–7 tables
+
+Master data: `customers`, `customer_addresses`, `drivers`, `driver_documents`, `vehicles`, `vehicle_documents`, `vehicle_maintenance`, `transport_vendors`.
+
+Operations: `bookings`, `booking_items`, `trips`, `trip_bookings`, `trip_stops`, `trip_events`, `lorry_receipts`, `proof_of_delivery`, `vehicle_locations`.
+
+Finance: `trip_expenses`, `expense_approvals`, `driver_advances`, `driver_settlements`, `vendor_payables`, `vendor_settlements`, `invoices`, `invoice_items`, `credit_notes`, `payments`, `payment_allocations`.
+
+SaaS/system: `roles`, `permissions`, `role_permissions`, `plans`, `subscriptions`, `subscription_events`, `subscription_payments`, `notifications`, `notification_preferences`, `documents`, `numbering_sequences`, `webhook_events`, `feature_flags`.
+
+Each tenant table will have UUID primary key, `organization_id`, timestamps, relevant creator/status fields, checks, indexes, RLS, and composite tenant foreign keys. Financial tables use `numeric(18,2)` and immutable issued records. Numbering uses locked tenant-scoped sequence rows. Assignment uses transactions and exclusion/locking constraints. Location tables use retention and spatial indexes when needed.

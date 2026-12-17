@@ -1,0 +1,3 @@
+# Deployment
+
+Use separate Supabase projects and Vercel environments for development, preview and production. Set the required variables from `.env.example` in each environment. Enable email verification and configure Supabase Site URL and redirect allowlist for `/auth/callback` and `/reset-password`. Review and back up production before applying versioned migrations. Run CI and a two-tenant RLS test against staging. Configure custom domain, HTTPS, monitoring and recovery procedures before launch. Do not set optional paid integration secrets until approved; no live billing or external notifications are enabled.
