@@ -8,7 +8,7 @@ Current phase: **Phase 1 integration and verification. Phase 2 has not begun.** 
 - `202612170001_foundation.sql`: applied to the confirmed development project.
 - `202612170002_membership_visibility.sql`: applied; lets non-owner users read their own active membership.
 - `202612170003_authenticated_reads.sql`: applied after live tests found authenticated users lacked table SELECT privileges. It grants SELECT only; direct table writes remain denied.
-- The forgot-password page now reports Supabase email rate limiting accurately. Registration and reset error pages show their error state.
+- The forgot-password page now reports Supabase email rate limiting accurately. Registration and reset error pages show their error state. Basic response security headers are configured.
 
 ## Verification actually run
 
@@ -19,7 +19,8 @@ Current phase: **Phase 1 integration and verification. Phase 2 has not begun.** 
 - Invitation: matching verified account accepted; invalid token and replay denied; mismatched email denied. Booking executive cannot invite/elevate role or directly update membership/profile. Authorized switching between two organizations succeeded.
 - Suspended membership: organization read, own suspended membership read and switching denied. Test membership restored to active afterward.
 - Browser: anonymous protected-route redirect, login, dashboard, logout, organization switching, booking-executive team-page denial, and organization onboarding passed.
-- TypeScript, scoped ESLint, Vitest (1 test), and production build passed after the auth feedback fix.
+- TypeScript, scoped ESLint, Vitest (1 test), and a clean production build passed after the auth feedback and security-header changes.
+- Local HTTP header check: `nosniff`, frame denial, `no-referrer`, and restrictive Permissions-Policy present; `X-Powered-By` absent. Browser auth/switch suite passed again after the header change.
 - Supabase Auth password-reset email request returned `over_email_send_rate_limit` after the two signup emails; the browser forgot-password page correctly showed the retry message.
 
 ## Pending and limitations
