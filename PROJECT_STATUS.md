@@ -11,7 +11,7 @@ Next.js app shell; email/password registration and login; email verification cal
 - `202612170001_foundation.sql`: initial schema, functions, triggers and policies; **not applied**.
 - `202612170002_membership_visibility.sql`: self-membership visibility and profile backfill; **not applied**.
 
-Manual SQL review found that the original member SELECT policy blocked non-owners from reading their own membership, breaking server authorization. The correction is in migration 002. SQL has not been parsed or executed against PostgreSQL because no local Supabase CLI or `psql` is available and the remote project has not been confirmed as development.
+Manual SQL review found that the original member SELECT policy blocked non-owners from reading their own membership, breaking server authorization. The correction is in migration 002. Both migration files parsed successfully with pglast 7.25 (47 and 3 statements). They have not been executed against PostgreSQL. The user confirmed the configured remote is disposable development. A pinned Supabase CLI 3.7.0 is installed, but `supabase projects list` reports that a human CLI login is required; no migration credential is present.
 
 ## Checks actually run
 
@@ -22,6 +22,8 @@ Manual SQL review found that the original member SELECT policy blocked non-owner
 - Vitest: 1 test passed.
 - Next.js production build with `.env.local`: passed.
 - Live registration, verification, login, logout, reset, invitation, organization switching, direct API authorization, two-tenant RLS, and schema inventory: **not run**.
+- Supabase CLI 3.7.0: installed and local config initialized; remote project listing blocked by missing human login.
+- pglast 7.25: both SQL files parsed successfully (47 and 3 statements).
 
 ## Configuration and security
 
@@ -33,7 +35,7 @@ No database migration has been applied. There are no integration identities or t
 
 ## Next verification steps
 
-1. Confirm that the configured Supabase project is disposable **development**, not production or shared staging.
-2. Install or connect reviewed Supabase migration tooling, apply both migrations in order, and run `scripts/verify-foundation.sql`.
+1. The configured Supabase project is confirmed by the user as disposable development. Complete `supabase login` in the user terminal; no access token or database password should be pasted into chat or stored in `.env.local`.
+2. After CLI login, list projects, verify the expected project ref, run `supabase db push --dry-run --remote`, then apply both migrations in order and run the schema inventory query against that same project.
 3. Use disposable verified test accounts and two organizations to run registration, reset, invitation, organization switching and direct REST/RPC cross-tenant tests.
 4. Fix any live findings, rerun all checks, update this status, and commit verification results before declaring Phase 1 complete.
