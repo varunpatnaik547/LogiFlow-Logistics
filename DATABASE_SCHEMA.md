@@ -6,11 +6,11 @@
 
 ## Phase 2 applied master data
 
-`customers`, `customer_addresses`, `transport_vendors`, `drivers`, `vehicles`, and `master_documents` are applied to the development database. Every table has `organization_id`, RLS, audit and update triggers. Cross-record links use `(organization_id,id)` foreign keys. The private `master-documents` bucket requires an authorized metadata row for object access. Further Phase 2 tables and workflows remain planned.
+`customers`, `customer_addresses`, `transport_vendors`, `drivers`, `vehicles`, `vehicle_maintenance` and `master_documents` are applied to the development database. Every table has `organization_id`, RLS, audit and update triggers. Cross-record links use `(organization_id,id)` foreign keys. The private `master-documents` bucket requires an authorized metadata row for object access. Document issue/expiry dates are constrained and indexed for alerts.
 
 ## Planned phase 2–7 tables
 
-Master data: `customers`, `customer_addresses`, `drivers`, `driver_documents`, `vehicles`, `vehicle_documents`, `vehicle_maintenance`, `transport_vendors`.
+Later specialized master data: separate driver/vehicle document subtypes, tyre and breakdown records if the operational workflow requires them. Phase 2 uses a typed, tenant-scoped `master_documents` table for customer, driver, vehicle and vendor files.
 
 Operations: `bookings`, `booking_items`, `trips`, `trip_bookings`, `trip_stops`, `trip_events`, `lorry_receipts`, `proof_of_delivery`, `vehicle_locations`.
 

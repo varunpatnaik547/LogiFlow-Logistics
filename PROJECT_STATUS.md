@@ -1,6 +1,6 @@
 # Project status
 
-**Current phase:** Phase 1 complete; Phase 2 in progress on the user-confirmed disposable development Supabase project. This is not the full transport-management MVP.
+**Current phase:** Phases 1 and 2 complete on the user-confirmed disposable development Supabase project. Phase 3 has not begun. This is not the full transport-management MVP.
 
 The Supabase CLI calls this project's sole main branch “production.” The user confirmed the project itself is disposable development; it had zero public tables before the Phase 1 migrations. No customer production project or data was used.
 
@@ -42,16 +42,29 @@ TypeScript, scoped ESLint, Vitest (1 unit test), and a clean Next.js production 
 
 ## Known limits
 
-Phase 1 is complete as a foundation. Operational modules, private storage and storage RLS, subscription enforcement, customer/driver row assignment, rate limiting beyond Supabase defaults, a nonce-based CSP, platform administration, and full transport workflow tests belong to later phases. The hosted built-in email service allows only two emails per hour; production email delivery needs an approved provider.
+Phase 1 is complete as a foundation. Operational bookings/trips, subscription enforcement, customer/driver row assignment for those future operations, rate limiting beyond Supabase defaults, a nonce-based CSP, platform administration, and full transport workflow tests belong to later phases. The hosted built-in email service allows only two emails per hour; production email delivery needs an approved provider.
 
 `.env.local` contains only public project values and is ignored by Git. This mounted filesystem does not preserve restrictive Unix mode bits, so server secrets must not be stored here. Temporary test passwords and browser state were removed from `/tmp` after verification.
 
-## Phase 2 work in progress (not complete)
+## Phase 2 master data and private documents
 
-Applied `202612180001_phase2_master_data.sql` to the same development project after parsing it and running a remote CLI dry run. The migration adds customers, customer addresses, transport vendors, drivers, vehicles and master document metadata; tenant composite foreign keys, constrained amounts and statuses, audit triggers, role-aware RLS, CRUD grants, branch write policies, and a private `master-documents` bucket with storage policies. The initial application has master-data lists, forms, server-side authorization, and a document upload route that checks size, MIME type and file signatures; signed links expire after 60 seconds.
+Applied `202612180001_phase2_master_data.sql` and `202612180002_phase2_maintenance_and_expiry.sql` to the same confirmed development project. Both were parsed and dry-run before application. The schema contains customers, shipping addresses, vendors, drivers, vehicles, vehicle maintenance/service records, master document metadata and branch write policies. Tenant composite foreign keys, audit/updated-at triggers, role-aware RLS, constrained money/status/date fields, and a private `master-documents` bucket are active. The final remote migration dry run reported up to date.
 
-**Tests actually run:** Remote migration inventory returned six master tables, RLS enabled on all six, 28 relevant public policies, and a non-public bucket. Final migration dry run reported the remote up to date. Direct anonymous API reads returned no customer rows; anonymous writes were denied; private storage listed no objects. TypeScript, scoped ESLint, three Vitest tests, and a production build passed. Remote `db lint` reported an existing `extensions.apply_pg_net_grants` error about a missing `extensions.grant_pg_net_api_access` function; it reported no Phase 2 `public` function issues.
+The app supports create/read/update/delete for the five master areas, customer shipping addresses and vehicle service records; primary-field search and status filters; customer CSV preview/import/export; private PDF/image upload with size/MIME/signature checks; issue/expiry dates, a 30-day expiry view, deletion, and 60-second signed links. Uploads use a CSRF-protected Server Action with active-organization authorization. CSV import writes 1–100 validated rows in one database insert; exports escape spreadsheet formulas.
 
-**Still required before Phase 2 completion:** Authenticated create/read/update/delete tests for all master areas; two-org cross-tenant API and storage tests; live document upload/download checks; browser CRUD checks; customer address UI; fleet and driver document dates, maintenance and service records; search/filter and CSV import/export; and the other detailed Phase 2 features in the original requirements. A new pair of disposable Auth test signups was attempted, but the hosted Supabase email service returned `over_email_send_rate_limit` before either account was created. No authenticated Phase 2 tenant-isolation result is claimed yet.
+### Live Phase 2 tests actually executed
 
-**Deployment:** Phase 1 was published to GitHub; the Phase 2 work is local only. No Vercel deployment performed. **External paid integrations:** Disabled. **Next:** Resume live Phase 2 verification when Auth email capacity is available.
+- Two new disposable users registered through normal Supabase Auth, received and consumed email verification links, signed in with passwords, and created separate organizations. No service-role credentials were used in RLS tests.
+- Direct Supabase API integration suite: owner create/read/update/delete passed for customers, customer addresses, vendors, drivers, vehicles, branches, vehicle maintenance and document metadata. For each type, the other organization's read returned zero rows, insert was denied, and update/delete affected zero rows. Cross-tenant vehicle→driver/vendor, address→customer, maintenance→vehicle and document→customer foreign keys were rejected. Creator spoofing, tenant identity changes, invalid customer input, invalid maintenance completion and invalid document dates were rejected.
+- Private storage: owner upload, download, signed URL generation and delete passed. The other authenticated organization could not generate a signed URL, download, upload or delete the file. Anonymous customer writes were denied and private storage listed no objects.
+- Role tests using normal invited sessions: operations manager could read/write customers and branches; booking executive could read/write customers but could not write branches; accountant could read but not write customers; driver and customer could not read or write master records. Browser checks confirmed booking executive, accountant, driver and customer page access matched those rules.
+- Browser suite passed master record creation, address and maintenance creation, private upload and signed link, forged-PDF rejection, CSV export, CSV preview/import, search, customer update/delete and document expiry alert. The alert test restored the document's original date afterward.
+- Read-only `scripts/verify-phase2.sql` found no missing tables/policies/storage policies or RLS-disabled Phase 2 tables; it counted eight composite tenant foreign keys and 21 application triggers, and confirmed the bucket is private. TypeScript, scoped ESLint, six Vitest tests, the integration scripts, browser scripts and the Next.js production build passed.
+
+### Known limits
+
+The master lists show at most 100 records per page and the expiry view shows 200; pagination is still needed for larger tenants. CSV import accepts 100 rows per file, and export caps at 50,000 rows. Expiry alerts are in-app only; automatic notifications require a later notification adapter. Customer ledger, shipment/invoice history, vendor settlement, fleet utilization, tyre/breakdown analytics and assignment conflict prevention depend on operations and finance phases. The development mailer rate limit can delay new test-account creation. Remote `db lint` reported an existing `extensions.apply_pg_net_grants` error about a missing `extensions.grant_pg_net_api_access` function; no Phase 2 `public` function issues were reported.
+
+Disposable fictional browser test records remain in the development organizations for inspection. Temporary test passwords were removed from `/tmp` after verification; the test scripts require fresh local credentials for another authenticated run. No credentials were committed.
+
+**Deployment:** Phase 1 was published to GitHub; Phase 2 is committed locally only. No Vercel deployment or production database work. **External paid integrations:** Disabled. **Next:** Phase 3 only when requested.

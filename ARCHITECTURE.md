@@ -2,8 +2,8 @@
 
 Next.js App Router serves UI and server actions. Supabase Auth issues sessions; `@supabase/ssr` handles cookies. Supabase PostgreSQL stores tenant data. RLS is the primary database boundary, with server permission checks and narrowly scoped security-definer transactions for privileged writes. The current UI uses no service-role key.
 
-Every business record in future phases gets `organization_id`; child records reference `(organization_id, parent_id)` to prevent cross-tenant links. Active membership and organization status are checked inside database policies/functions. Platform administration will use a separate audited control plane, not unrestricted tenant table access. Customer and driver data need row-level assignment rules in addition to tenant isolation.
+Phase 2 master records have `organization_id`; child records reference `(organization_id, parent_id)` to prevent cross-tenant links. Active membership and organization status are checked inside database policies/functions. Platform administration will use a separate audited control plane, not unrestricted tenant table access. Future shipment/trip access for customers and drivers needs row-level assignment rules in addition to tenant isolation.
 
-Planned adapters: Razorpay sandbox, MapLibre/Google Maps, GPS ingestion, WhatsApp, email, e-way bill, and PDF generation. All remain disabled until configured. Realtime channels must use tenant authorization. Background jobs must carry and verify tenant context. Private storage will use tenant-prefixed paths and storage RLS.
+Planned adapters: Razorpay sandbox, MapLibre/Google Maps, GPS ingestion, WhatsApp, email, e-way bill, and PDF generation. All remain disabled until configured. Realtime channels must use tenant authorization. Background jobs must carry and verify tenant context. Phase 2 private storage uses tenant-prefixed paths, metadata-bound storage RLS and short-lived signed URLs.
 
 The UI uses a navy sidebar, light workspace, and teal actions. Responsive and localization architecture will expand in later phases. No dashboard metric is fabricated.

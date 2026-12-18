@@ -30,6 +30,9 @@ export function parseMasterInput(kind: MasterKind, form: FormData) {
     if (field.options && raw && !field.options.includes(raw)) throw new Error(`Invalid ${field.label}`);
     if (field.type === 'email' && raw && !z.email().safeParse(raw).success) throw new Error(`Invalid ${field.label}`);
     if (field.name.endsWith('_id') && raw && !z.uuid().safeParse(raw).success) throw new Error(`Invalid ${field.label}`);
+    if ((field.name === 'phone' || field.name === 'alternate_phone' || field.name === 'emergency_contact') && raw && !/^[+0-9 ()-]{8,20}$/.test(raw)) throw new Error(`Invalid ${field.label}`);
+    if (field.name === 'pin_code' && raw && !/^\d{6}$/.test(raw)) throw new Error('Invalid PIN code');
+    if (field.name === 'gstin' && raw && !/^[0-9A-Z]{15}$/.test(raw.toUpperCase())) throw new Error('Invalid GSTIN');
     if (field.type === 'number') {
       if (raw && (!/^\d+(\.\d{1,2})?$/.test(raw) || Number(raw) > 999999999999)) throw new Error(`Invalid ${field.label}`);
       result[field.name] = raw ? Number(raw) : (field.name === 'credit_limit' || field.name === 'payment_terms_days' ? 0 : null);
@@ -37,5 +40,8 @@ export function parseMasterInput(kind: MasterKind, form: FormData) {
   }
   if (kind === 'vehicles' && result.ownership_type === 'hired' && !result.vendor_id) throw new Error('Hired vehicles require a vendor ID');
   if (kind === 'vehicles' && result.ownership_type === 'owned') result.vendor_id = null;
+  if (typeof result.payment_terms_days === 'number' && (!Number.isInteger(result.payment_terms_days) || result.payment_terms_days > 365)) throw new Error('Invalid payment terms');
+  if (typeof result.manufacturing_year === 'number' && (!Number.isInteger(result.manufacturing_year) || result.manufacturing_year < 1950 || result.manufacturing_year > 2100)) throw new Error('Invalid manufacturing year');
+  if (typeof result.credit_limit === 'number' && result.credit_limit > 9999999999999) throw new Error('Invalid credit limit');
   return result;
 }

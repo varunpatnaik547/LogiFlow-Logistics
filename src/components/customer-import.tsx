@@ -1,0 +1,10 @@
+'use client';
+import { useActionState, useState } from 'react';
+import { importCustomers, type ImportState } from '@/app/customer-import-actions';
+import { parseCsv } from '@/lib/customer-csv';
+import { parseMasterInput } from '@/lib/master-data';
+const initial:ImportState={error:null,success:null};
+export function CustomerImport(){
+ const [csv,setCsv]=useState('');const [preview,setPreview]=useState<{company_name:string;phone:string}[]>([]);const [error,setError]=useState('');const [state,action,pending]=useActionState(importCustomers,initial);
+ return <section className="card p-5 mt-5"><h2 className="font-semibold">CSV import</h2><p className="text-sm text-slate-500 mt-1">Preview up to 100 customers before import. Existing customers are not overwritten.</p><input type="file" accept=".csv,text/csv" className="mt-3" onChange={async e=>{const file=e.target.files?.[0];if(!file)return;try{const text=await file.text();const rows=parseCsv(text);rows.forEach((row,index)=>{const data=new FormData();for(const [key,value] of Object.entries(row))data.set(key,value);try{parseMasterInput('customers',data);}catch(err){throw new Error(`Row ${index+2}: ${err instanceof Error?err.message:'invalid customer'}`);}});setCsv(text);setPreview(rows.map(x=>({company_name:x.company_name,phone:x.phone})));setError('');}catch(err){setCsv('');setPreview([]);setError(err instanceof Error?err.message:'Invalid CSV');}}}/>{error&&<p role="alert" className="text-red-700 mt-2">{error}</p>}{preview.length>0&&<><p className="text-sm mt-3">Preview: {preview.length} rows</p><div className="max-h-40 overflow-auto text-sm">{preview.map((r,i)=><p key={i}>{i+1}. {r.company_name} · {r.phone}</p>)}</div><form action={action}><input type="hidden" name="csv" value={csv}/><button className="btn mt-3" disabled={pending}>{pending?'Importing…':'Import customers'}</button></form></>}{state.error&&<p role="alert" className="text-red-700 mt-2">{state.error}</p>}{state.success&&<p role="status" className="text-green-700 mt-2">{state.success}</p>}</section>;
+}
