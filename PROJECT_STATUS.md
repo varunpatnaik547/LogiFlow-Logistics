@@ -1,6 +1,6 @@
 # Project status
 
-**Current phase:** Phase 1 complete on the user-confirmed disposable development Supabase project. Phase 2 has not begun. This is a verified SaaS foundation, not the full transport-management MVP.
+**Current phase:** Phase 1 complete; Phase 2 in progress on the user-confirmed disposable development Supabase project. This is not the full transport-management MVP.
 
 The Supabase CLI calls this project's sole main branch “production.” The user confirmed the project itself is disposable development; it had zero public tables before the Phase 1 migrations. No customer production project or data was used.
 
@@ -46,4 +46,12 @@ Phase 1 is complete as a foundation. Operational modules, private storage and st
 
 `.env.local` contains only public project values and is ignored by Git. This mounted filesystem does not preserve restrictive Unix mode bits, so server secrets must not be stored here. Temporary test passwords and browser state were removed from `/tmp` after verification.
 
-**Deployment:** No GitHub remote publication or Vercel deployment performed. **External paid integrations:** Disabled. **Next:** Phase 2 only when the user requests it.
+## Phase 2 work in progress (not complete)
+
+Applied `202612180001_phase2_master_data.sql` to the same development project after parsing it and running a remote CLI dry run. The migration adds customers, customer addresses, transport vendors, drivers, vehicles and master document metadata; tenant composite foreign keys, constrained amounts and statuses, audit triggers, role-aware RLS, CRUD grants, branch write policies, and a private `master-documents` bucket with storage policies. The initial application has master-data lists, forms, server-side authorization, and a document upload route that checks size, MIME type and file signatures; signed links expire after 60 seconds.
+
+**Tests actually run:** Remote migration inventory returned six master tables, RLS enabled on all six, 28 relevant public policies, and a non-public bucket. Final migration dry run reported the remote up to date. Direct anonymous API reads returned no customer rows; anonymous writes were denied; private storage listed no objects. TypeScript, scoped ESLint, three Vitest tests, and a production build passed. Remote `db lint` reported an existing `extensions.apply_pg_net_grants` error about a missing `extensions.grant_pg_net_api_access` function; it reported no Phase 2 `public` function issues.
+
+**Still required before Phase 2 completion:** Authenticated create/read/update/delete tests for all master areas; two-org cross-tenant API and storage tests; live document upload/download checks; browser CRUD checks; customer address UI; fleet and driver document dates, maintenance and service records; search/filter and CSV import/export; and the other detailed Phase 2 features in the original requirements. A new pair of disposable Auth test signups was attempted, but the hosted Supabase email service returned `over_email_send_rate_limit` before either account was created. No authenticated Phase 2 tenant-isolation result is claimed yet.
+
+**Deployment:** Phase 1 was published to GitHub; the Phase 2 work is local only. No Vercel deployment performed. **External paid integrations:** Disabled. **Next:** Resume live Phase 2 verification when Auth email capacity is available.

@@ -4,6 +4,10 @@
 
 `profiles` has a one-to-one relation with `auth.users` and stores the active organization. `organizations` owns `organization_members`, `branches`, `organization_settings`, `organization_invitations`, and `audit_logs`. `(organization_id,user_id)` is the membership key. Active organization points to that pair. RLS permits authorized reads; writes use reviewed SQL functions. Invitation tokens are hashed at rest.
 
+## Phase 2 applied master data
+
+`customers`, `customer_addresses`, `transport_vendors`, `drivers`, `vehicles`, and `master_documents` are applied to the development database. Every table has `organization_id`, RLS, audit and update triggers. Cross-record links use `(organization_id,id)` foreign keys. The private `master-documents` bucket requires an authorized metadata row for object access. Further Phase 2 tables and workflows remain planned.
+
 ## Planned phase 2–7 tables
 
 Master data: `customers`, `customer_addresses`, `drivers`, `driver_documents`, `vehicles`, `vehicle_documents`, `vehicle_maintenance`, `transport_vendors`.
