@@ -7,3 +7,5 @@ Phase 2 master records have `organization_id`; child records reference `(organiz
 Planned adapters: Razorpay sandbox, MapLibre/Google Maps, GPS ingestion, WhatsApp, email, e-way bill, and PDF generation. All remain disabled until configured. Realtime channels must use tenant authorization. Background jobs must carry and verify tenant context. Phase 2 private storage uses tenant-prefixed paths, metadata-bound storage RLS and short-lived signed URLs.
 
 The UI uses a navy sidebar, light workspace, and teal actions. Responsive and localization architecture will expand in later phases. No dashboard metric is fabricated.
+
+Phase 3 in progress adds transactional database RPCs for numbering, booking confirmation, trip assignment/state changes, cargo allocation and LR snapshots. Direct writes to operations tables are revoked. Trip and booking workflow behavior still needs authenticated and concurrency verification before it is operationally complete.

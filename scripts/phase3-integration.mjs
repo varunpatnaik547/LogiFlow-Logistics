@@ -1,0 +1,51 @@
+import fs from 'node:fs';
+import crypto from 'node:crypto';
+import {createClient} from '@supabase/supabase-js';
+const vars=Object.fromEntries(fs.readFileSync('.env.local','utf8').split('\n').filter(x=>x.includes('=')).map(x=>{const i=x.indexOf('=');return[x.slice(0,i),x.slice(i+1)];}));
+const users=JSON.parse(fs.readFileSync('/tmp/logiflow-phase3-test-users.json','utf8'));
+const make=()=>createClient(vars.NEXT_PUBLIC_SUPABASE_URL,vars.NEXT_PUBLIC_SUPABASE_ANON_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
+const a=make(),b=make();
+for(const [c,u] of [[a,users.a],[b,users.b]]){const {data,error}=await c.auth.signInWithPassword({email:u.email,password:u.password});if(error||!data.user?.email_confirmed_at)throw new Error('Two verified normal users required');}
+const aid=(await a.auth.getUser()).data.user.id,bid=(await b.auth.getUser()).data.user.id;
+const marker=crypto.randomBytes(4).toString('hex');
+function ok(value,label){if(!value)throw new Error(label);console.log('PASS',label);}
+async function rpc(c,name,args){const {data,error}=await c.rpc(name,args);if(error)throw new Error(`${name}: ${error.code} ${error.message}`);return data;}
+async function insert(c,table,org,user,data){const {data:row,error}=await c.from(table).insert({organization_id:org,created_by:user,...data}).select('id').single();if(error)throw error;return row.id;}
+const orgA=await rpc(a,'create_organization',{p_name:`Phase3 A ${marker}`,p_phone:'9876543210',p_city:'Raipur',p_state:'Chhattisgarh'});
+const orgB=await rpc(b,'create_organization',{p_name:`Phase3 B ${marker}`,p_phone:'9876543211',p_city:'Bhilai',p_state:'Chhattisgarh'});
+const customerA=await insert(a,'customers',orgA,aid,{company_name:`Phase3 Customer A ${marker}`,phone:'9876543210'});
+const customerB=await insert(b,'customers',orgB,bid,{company_name:`Phase3 Customer B ${marker}`,phone:'9876543211'});
+const vehicleA=await insert(a,'vehicles',orgA,aid,{registration_number:`CG04P${marker}`,vehicle_type:'Truck',ownership_type:'owned',payload_capacity:1,capacity_unit:'tonne'});
+const driverA=await insert(a,'drivers',orgA,aid,{full_name:`Phase3 Driver ${marker}`,phone:'9876543210',licence_number:`LICP${marker}`});
+const departure='2027-01-10T04:00:00Z',arrival='2027-01-11T04:00:00Z';
+const bookingData={consignor:'Test Consignor',consignee:'Test Consignee',pickup_address:'Raipur warehouse',delivery_address:'Nagpur warehouse',booking_date:'2026-12-18',expected_pickup:'2027-01-10',expected_delivery:'2027-01-11',material_description:'Steel parts',quantity:'10',quantity_unit:'package',weight_kg:'500',required_vehicle_type:'Truck',freight_method:'per_package',freight_rate:'100',estimated_distance_km:'300',additional_charges:'50',payment_terms:'To pay'};
+const booking1=await rpc(a,'create_booking',{p_org:orgA,p_customer:customerA,p_data:bookingData});
+const booking2=await rpc(a,'create_booking',{p_org:orgA,p_customer:customerA,p_data:{...bookingData,quantity:'8',weight_kg:'400'}});
+const booking3=await rpc(a,'create_booking',{p_org:orgA,p_customer:customerA,p_data:{...bookingData,quantity:'4',weight_kg:'200'}});
+const own=await a.from('bookings').select('id,booking_number,estimated_freight,status').eq('organization_id',orgA).in('id',[booking1,booking2]);ok(!own.error&&own.data.length===2&&new Set(own.data.map(x=>x.booking_number)).size===2,'tenant booking numbers unique');
+ok(String(own.data.find(x=>x.id===booking1)?.estimated_freight)==='1050','per-package freight calculated with PostgreSQL numeric');
+const crossRead=await b.from('bookings').select('id').eq('id',booking1);ok(!crossRead.error&&crossRead.data.length===0,'cross-tenant booking read denied');
+const crossCreate=await b.rpc('create_booking',{p_org:orgA,p_customer:customerA,p_data:bookingData});ok(Boolean(crossCreate.error),'cross-tenant booking RPC denied');
+const directWrite=await a.from('bookings').update({status:'delivered'}).eq('id',booking1);ok(Boolean(directWrite.error),'direct booking table update denied');
+const foreignCustomer=await a.rpc('create_booking',{p_org:orgA,p_customer:customerB,p_data:bookingData});ok(Boolean(foreignCustomer.error),'cross-tenant customer relation denied');
+await rpc(a,'confirm_booking',{p_org:orgA,p_booking:booking1});await rpc(a,'confirm_booking',{p_org:orgA,p_booking:booking2});await rpc(a,'confirm_booking',{p_org:orgA,p_booking:booking3});
+const trip=await rpc(a,'create_trip',{p_org:orgA,p_data:{origin:'Raipur',destination:'Nagpur',planned_departure:departure,planned_arrival:arrival,estimated_distance_km:'300'}});
+const invalidTransition=await a.rpc('transition_trip',{p_org:orgA,p_trip:trip,p_next:'delivered'});ok(Boolean(invalidTransition.error),'invalid trip transition denied');
+await rpc(a,'transition_trip',{p_org:orgA,p_trip:trip,p_next:'scheduled'});
+const crossAssign=await b.rpc('assign_trip',{p_org:orgA,p_trip:trip,p_vehicle:vehicleA,p_driver:driverA});ok(Boolean(crossAssign.error),'cross-tenant trip assignment denied');
+await rpc(a,'assign_trip',{p_org:orgA,p_trip:trip,p_vehicle:vehicleA,p_driver:driverA});
+const overlapTrip=await rpc(a,'create_trip',{p_org:orgA,p_data:{origin:'Raipur',destination:'Bhilai',planned_departure:departure,planned_arrival:arrival}});await rpc(a,'transition_trip',{p_org:orgA,p_trip:overlapTrip,p_next:'scheduled'});
+const overlap=await a.rpc('assign_trip',{p_org:orgA,p_trip:overlapTrip,p_vehicle:vehicleA,p_driver:driverA});ok(Boolean(overlap.error),'overlapping vehicle/driver assignment denied');
+const allocation1=await rpc(a,'allocate_booking',{p_org:orgA,p_trip:trip,p_booking:booking1,p_quantity:'10'});
+const capacity=await a.rpc('allocate_booking',{p_org:orgA,p_trip:trip,p_booking:booking2,p_quantity:'8'});ok(!capacity.error,'multiple bookings fit within vehicle capacity');const allocation2=capacity.data;
+const overweight=await a.rpc('allocate_booking',{p_org:orgA,p_trip:trip,p_booking:booking3,p_quantity:'4'});ok(Boolean(overweight.error),'vehicle capacity over-allocation denied');
+const overbook=await a.rpc('allocate_booking',{p_org:orgA,p_trip:trip,p_booking:booking1,p_quantity:'1'});ok(Boolean(overbook.error),'booking quantity over-allocation denied');
+const cancelAllocated=await a.rpc('transition_trip',{p_org:orgA,p_trip:trip,p_next:'cancelled'});ok(Boolean(cancelAllocated.error),'trip with cargo cannot cancel without deallocation');
+const lr1=await rpc(a,'create_lorry_receipt',{p_org:orgA,p_trip_booking:allocation1});const lr2=await rpc(a,'create_lorry_receipt',{p_org:orgA,p_trip_booking:allocation2});
+const receipts=await a.from('lorry_receipts').select('id,lr_number,freight_amount').eq('organization_id',orgA).in('id',[lr1,lr2]);ok(!receipts.error&&receipts.data.length===2&&new Set(receipts.data.map(x=>x.lr_number)).size===2,'tenant LR numbers unique across a multi-booking trip');
+const crossLR=await b.from('lorry_receipts').select('id').eq('id',lr1);ok(!crossLR.error&&crossLR.data.length===0,'cross-tenant LR read denied');
+const duplicateLR=await a.rpc('create_lorry_receipt',{p_org:orgA,p_trip_booking:allocation1});ok(Boolean(duplicateLR.error),'duplicate LR for allocation denied');
+await rpc(a,'transition_trip',{p_org:orgA,p_trip:trip,p_next:'loading'});await rpc(a,'transition_trip',{p_org:orgA,p_trip:trip,p_next:'dispatched'});
+const timeline=await a.from('trip_events').select('to_status').eq('organization_id',orgA).eq('trip_id',trip).order('created_at');ok(!timeline.error&&timeline.data.some(x=>x.to_status==='dispatched'),'trip state transition recorded in timeline');
+const crossTimeline=await b.from('trip_events').select('id').eq('trip_id',trip);ok(!crossTimeline.error&&crossTimeline.data.length===0,'cross-tenant trip timeline denied');
+console.log('PASS Phase 3 normal-user integration suite; fictional development fixtures retained');

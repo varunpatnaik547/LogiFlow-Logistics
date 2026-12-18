@@ -12,7 +12,7 @@
 
 Later specialized master data: separate driver/vehicle document subtypes, tyre and breakdown records if the operational workflow requires them. Phase 2 uses a typed, tenant-scoped `master_documents` table for customer, driver, vehicle and vendor files.
 
-Operations: `bookings`, `booking_items`, `trips`, `trip_bookings`, `trip_stops`, `trip_events`, `lorry_receipts`, `proof_of_delivery`, `vehicle_locations`.
+Phase 3 applied operations: `numbering_sequences`, `bookings`, `trips`, `trip_bookings`, `trip_events`, `lorry_receipts`, `lorry_receipt_events`. Cargo allocations and LR snapshots use composite tenant foreign keys. Transactional RPCs control writes and tenant numbering. Planned later: `booking_items`, `trip_stops`, `proof_of_delivery`, `vehicle_locations`.
 
 Finance: `trip_expenses`, `expense_approvals`, `driver_advances`, `driver_settlements`, `vendor_payables`, `vendor_settlements`, `invoices`, `invoice_items`, `credit_notes`, `payments`, `payment_allocations`.
 

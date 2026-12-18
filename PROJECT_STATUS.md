@@ -1,6 +1,6 @@
 # Project status
 
-**Current phase:** Phases 1 and 2 complete on the user-confirmed disposable development Supabase project. Phase 3 has not begun. This is not the full transport-management MVP.
+**Current phase:** Phases 1 and 2 complete; Phase 3 in progress on the user-confirmed disposable development Supabase project. This is not the full transport-management MVP.
 
 The Supabase CLI calls this project's sole main branch “production.” The user confirmed the project itself is disposable development; it had zero public tables before the Phase 1 migrations. No customer production project or data was used.
 
@@ -67,4 +67,14 @@ The master lists show at most 100 records per page and the expiry view shows 200
 
 Disposable fictional browser test records remain in the development organizations for inspection. Temporary test passwords were removed from `/tmp` after verification; the test scripts require fresh local credentials for another authenticated run. No credentials were committed.
 
-**Deployment:** Phase 1 was published to GitHub; Phase 2 is committed locally only. No Vercel deployment or production database work. **External paid integrations:** Disabled. **Next:** Phase 3 only when requested.
+## Phase 3 work in progress (not complete)
+
+Applied `202612180003_phase3_operations.sql` to the same confirmed development project. The migration adds tenant numbering sequences, bookings, trips, trip cargo allocations, trip events, lorry receipts and LR events. It uses tenant composite foreign keys, RLS, no direct client write grants, and authenticated RPCs for booking creation/confirmation, trip creation/assignment/transitions, cargo allocation/removal and LR issue/cancellation. Numbering increments inside a database transaction; allocation checks booking quantity and vehicle capacity; assignment serializes vehicle/driver selection and checks overlapping schedules. Initial booking, trip, allocation, timeline and printable LR pages are implemented.
+
+**Tests actually run:** The migration parsed and was dry-run against the exact development project before application. Its first apply attempt hit a PL/pgSQL syntax error; the transaction rolled back with zero Phase 3 tables, and the corrected migration applied successfully. A final dry run showed the remote up to date. Read-only `scripts/verify-phase3.sql` found all seven Phase 3 tables, ten functions, six read policies, eleven composite tenant foreign keys and RLS on every Phase 3 table, with zero authenticated direct write grants. Anonymous direct API reads returned no booking rows; direct booking insert and `create_trip` RPC were denied. TypeScript, scoped ESLint, six existing unit tests, and a production build passed.
+
+**Still required before Phase 3 completion:** Execute `scripts/phase3-integration.mjs` with two normal verified test users and inspect any failures; test concurrent numbering, assignment and allocation under load; run authenticated browser booking/trip/LR workflows; generate a directly downloadable LR PDF; add booking duplication/history and route stop UI; verify state and booking status synchronization through delivery; document recovery for cancelled allocations and LR amendments. The current LR page offers browser print/save as PDF, but direct PDF download is not yet implemented. No Phase 3 operational module is claimed complete.
+
+For a local authenticated test without sharing credentials in chat, register and verify two disposable users in the development app. Create `/tmp/logiflow-phase3-test-users.json` on your machine containing `{"a":{"email":"FIRST_TEST_EMAIL","password":"FIRST_TEST_PASSWORD"},"b":{"email":"SECOND_TEST_EMAIL","password":"SECOND_TEST_PASSWORD"}}`, run `chmod 600 /tmp/logiflow-phase3-test-users.json`, then run `node scripts/phase3-integration.mjs` from the repository with Node 24. Delete that file after testing. The script creates fictional development organizations and records; do not run it against a production project.
+
+**Deployment:** Phase 2 is present on GitHub `main`; Phase 3 work is local only. No Vercel deployment or customer production database work. **External paid integrations:** Disabled. **Next:** Finish Phase 3 verification before Phase 4.
