@@ -14,7 +14,17 @@ async function create(client,table,org,user,data){const {data:row,error}=await c
 async function verify(table,row,org,update){
  const own=await a.from(table).select('id').eq('id',row.id).single(); ok(own.data?.id===row.id,`${table} owner read`);
  const crossRead=await b.from(table).select('id').eq('id',row.id); ok(!crossRead.error && crossRead.data.length===0,`${table} cross read denied`);
- const crossInsert=await b.from(table).insert({...row,id:crypto.randomUUID(),organization_id:org,created_by:userB}); ok(Boolean(crossInsert.error),`${table} cross insert denied`);
+ const newId=crypto.randomUUID();
+ const crossPayload={...row,id:newId,organization_id:org,created_by:userB};
+ const unique=crypto.randomBytes(4).toString('hex');
+ if(table==='customers')crossPayload.company_name=`Cross Customer ${unique}`;
+ if(table==='transport_vendors')crossPayload.name=`Cross Vendor ${unique}`;
+ if(table==='drivers'){crossPayload.full_name=`Cross Driver ${unique}`;crossPayload.licence_number=`CROSS${unique}`;crossPayload.employee_id=null;}
+ if(table==='vehicles')crossPayload.registration_number=`CROSS${unique}`;
+ if(table==='branches')crossPayload.name=`Cross Branch ${unique}`;
+ if(table==='master_documents'){crossPayload.original_name='cross.pdf';crossPayload.storage_path=`${org}/${newId}/cross.pdf`;}
+ const crossInsert=await b.from(table).insert(crossPayload);
+ ok(crossInsert.error?.code==='42501',`${table} cross insert denied by RLS`);
  const crossUpdate=await b.from(table).update(update).eq('id',row.id).select('id'); ok(!crossUpdate.error && crossUpdate.data.length===0,`${table} cross update denied`);
  const crossDelete=await b.from(table).delete().eq('id',row.id).select('id'); ok(!crossDelete.error && crossDelete.data.length===0,`${table} cross delete denied`);
  const ownUpdate=await a.from(table).update(update).eq('id',row.id).select('id').single(); ok(!ownUpdate.error && ownUpdate.data?.id===row.id,`${table} owner update`);
