@@ -67,3 +67,35 @@ export async function cancelLorryReceipt(form:FormData){
  const {error}=await supabase.rpc('cancel_lorry_receipt',{p_org:organizationId,p_lr:lrId,p_reason:reason});
  if(error)redirect(`/lorry-receipts/${lrId}?error=cancel`);revalidatePath(`/lorry-receipts/${lrId}`);redirect(`/lorry-receipts/${lrId}`);
 }
+export async function duplicateBooking(form:FormData){
+ const {supabase,organizationId}=await requireMembership('bookings.write');const bookingId=id.parse(form.get('id'));
+ const {data:newId,error}=await supabase.rpc('duplicate_booking',{p_org:organizationId,p_booking:bookingId});
+ if(error||!newId)redirect(`/bookings/${bookingId}?error=duplicate`);revalidatePath('/bookings');redirect(`/bookings/${newId}`);
+}
+export async function cancelBooking(form:FormData){
+ const {supabase,organizationId}=await requireMembership('trips.write');const bookingId=id.parse(form.get('id'));const reason=z.string().trim().min(5).max(500).parse(form.get('reason'));
+ const {error}=await supabase.rpc('cancel_booking',{p_org:organizationId,p_booking:bookingId,p_reason:reason});
+ if(error)redirect(`/bookings/${bookingId}?error=cancel`);revalidatePath('/bookings');redirect(`/bookings/${bookingId}`);
+}
+export async function addTripStop(form:FormData){
+ const {supabase,organizationId}=await requireMembership('trips.write');const tripId=id.parse(form.get('trip_id'));const name=z.string().trim().min(2).max(160).parse(form.get('name'));const raw=form.get('planned_at');const planned=raw?new Date(`${String(raw)}+05:30`).toISOString():null;
+ const {error}=await supabase.rpc('add_trip_stop',{p_org:organizationId,p_trip:tripId,p_name:name,p_planned_at:planned});
+ if(error)redirect(`/trips/${tripId}?error=stop`);revalidatePath(`/trips/${tripId}`);redirect(`/trips/${tripId}`);
+}
+export async function removeTripStop(form:FormData){
+ const {supabase,organizationId}=await requireMembership('trips.write');const tripId=id.parse(form.get('trip_id'));const stopId=id.parse(form.get('stop_id'));
+ const {error}=await supabase.rpc('remove_trip_stop',{p_org:organizationId,p_stop:stopId});
+ if(error)redirect(`/trips/${tripId}?error=stop`);revalidatePath(`/trips/${tripId}`);redirect(`/trips/${tripId}`);
+}
+export async function markTripStop(form:FormData){
+ const {supabase,organizationId}=await requireMembership('trips.write');const tripId=id.parse(form.get('trip_id'));const stopId=id.parse(form.get('stop_id'));const next=z.enum(['arrived','departed']).parse(form.get('next'));
+ const {error}=await supabase.rpc('mark_trip_stop',{p_org:organizationId,p_stop:stopId,p_next:next});
+ if(error)redirect(`/trips/${tripId}?error=stop`);revalidatePath(`/trips/${tripId}`);redirect(`/trips/${tripId}`);
+}
+export async function amendLorryReceipt(form:FormData){
+ const {supabase,organizationId}=await requireMembership('trips.write');const lrId=id.parse(form.get('id'));
+ const data=z.object({consignor:z.string().trim().min(2).max(160),consignee:z.string().trim().min(2).max(160),payment_terms:z.string().trim().max(160),eway_bill_reference:z.string().trim().max(100),remarks:z.string().trim().max(1000)}).parse(Object.fromEntries(form));
+ const reason=z.string().trim().min(5).max(500).parse(form.get('reason'));
+ const {error}=await supabase.rpc('amend_lorry_receipt',{p_org:organizationId,p_lr:lrId,p_data:data,p_reason:reason});
+ if(error)redirect(`/lorry-receipts/${lrId}?error=amend`);revalidatePath(`/lorry-receipts/${lrId}`);redirect(`/lorry-receipts/${lrId}`);
+}
