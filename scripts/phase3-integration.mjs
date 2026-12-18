@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 import {createClient} from '@supabase/supabase-js';
 const vars=Object.fromEntries(fs.readFileSync('.env.local','utf8').split('\n').filter(x=>x.includes('=')).map(x=>{const i=x.indexOf('=');return[x.slice(0,i),x.slice(i+1)];}));
-const users=JSON.parse(fs.readFileSync('/tmp/logiflow-phase3-test-users.json','utf8'));
+const users=JSON.parse(fs.readFileSync(process.env.LOGIFLOW_TEST_USERS_FILE||'/tmp/logiflow-phase3-test-users.json','utf8'));
 const make=()=>createClient(vars.NEXT_PUBLIC_SUPABASE_URL,vars.NEXT_PUBLIC_SUPABASE_ANON_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
 const a=make(),b=make();
 for(const [c,u] of [[a,users.a],[b,users.b]]){const {data,error}=await c.auth.signInWithPassword({email:u.email,password:u.password});if(error||!data.user?.email_confirmed_at)throw new Error('Two verified normal users required');}

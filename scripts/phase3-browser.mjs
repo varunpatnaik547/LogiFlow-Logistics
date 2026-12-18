@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import {chromium} from '@playwright/test';
 import {createClient} from '@supabase/supabase-js';
 const vars=Object.fromEntries(fs.readFileSync('.env.local','utf8').split('\n').filter(x=>x.includes('=')).map(x=>{const i=x.indexOf('=');return[x.slice(0,i),x.slice(i+1)];}));
-const account=JSON.parse(fs.readFileSync('/tmp/logiflow-phase3-test-users.json','utf8')).a;
+const account=JSON.parse(fs.readFileSync(process.env.LOGIFLOW_TEST_USERS_FILE||'/tmp/logiflow-phase3-test-users.json','utf8')).a;
 const client=createClient(vars.NEXT_PUBLIC_SUPABASE_URL,vars.NEXT_PUBLIC_SUPABASE_ANON_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
 const auth=await client.auth.signInWithPassword({email:account.email,password:account.password});if(auth.error||!auth.data.user?.email_confirmed_at)throw new Error('Verified normal user required');
 const marker=crypto.randomBytes(4).toString('hex');
