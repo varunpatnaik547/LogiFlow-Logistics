@@ -1,0 +1,5 @@
+export const driverCopy={
+ en:{title:'Driver trip',location:'Location update',manual:'Manual coordinates',useDevice:'Use device location',sendLocation:'Send location',issue:'Report an issue',sendIssue:'Send issue',expense:'Expense without receipt',sendExpense:'Submit expense',offline:'Offline draft queued. It will retry when this page is online.',queued:'Queued drafts',retry:'Retry now',permission:'Device location needs your permission and is sent only when you tap Submit.',notTracking:'No background tracking is active.'},
+ hi:{title:'ड्राइवर यात्रा',location:'स्थान अपडेट',manual:'स्थान निर्देशांक',useDevice:'डिवाइस का स्थान लें',sendLocation:'स्थान भेजें',issue:'समस्या बताएं',sendIssue:'समस्या भेजें',expense:'बिना रसीद का खर्च',sendExpense:'खर्च भेजें',offline:'ऑफ़लाइन ड्राफ़्ट सहेजा गया। ऑनलाइन होने पर फिर भेजा जाएगा।',queued:'रुके हुए ड्राफ़्ट',retry:'फिर भेजें',permission:'डिवाइस का स्थान केवल आपकी अनुमति और भेजने की पुष्टि पर साझा होगा।',notTracking:'पृष्ठभूमि स्थान ट्रैकिंग चालू नहीं है।'},
+} as const;
+export type DriverLanguage=keyof typeof driverCopy;

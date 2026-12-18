@@ -1,0 +1,2 @@
+import type { MetadataRoute } from 'next';
+export default function manifest():MetadataRoute.Manifest{return{name:'LogiFlow Driver',short_name:'LogiFlow',description:'Assigned transport trips and proof of delivery',start_url:'/driver',display:'standalone',background_color:'#f4f7f8',theme_color:'#102c3c',icons:[{src:'/driver-icon-192.png',sizes:'192x192',type:'image/png'},{src:'/driver-icon-512.png',sizes:'512x512',type:'image/png'},{src:'/driver-icon.svg',sizes:'any',type:'image/svg+xml'}]};}

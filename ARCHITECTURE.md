@@ -8,4 +8,6 @@ Planned adapters: Razorpay sandbox, MapLibre/Google Maps, GPS ingestion, WhatsAp
 
 The UI uses a navy sidebar, light workspace, and teal actions. Responsive and localization architecture will expand in later phases. No dashboard metric is fabricated.
 
-Phase 3 in progress adds transactional database RPCs for numbering, booking confirmation, trip assignment/state changes, cargo allocation and LR snapshots. Direct writes to operations tables are revoked. Trip and booking workflow behavior still needs authenticated and concurrency verification before it is operationally complete.
+Phase 3 uses transactional database RPCs for numbering, booking confirmation, trip assignment/state changes, cargo allocation and LR snapshots. Direct writes to operations tables are revoked. Authenticated and concurrency tests verified tenant isolation and the transport workflow.
+
+Phase 4 adds explicit driver-account links, assigned-trip RLS, role-checked driver RPCs, location and issue history, numeric trip expenses, private evidence storage, and POD verification before a trip can advance. The mobile portal has an installable PWA shell and queues idempotent location, issue and receipt-free expense drafts while an already-open page is offline. It does not collect background location. The location view draws reported points locally without sending coordinates to a map provider. Live driver and storage isolation tests are still pending.
