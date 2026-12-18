@@ -1,6 +1,6 @@
 # LogiFlow
 
-Multi-tenant transport management SaaS for Indian logistics teams. This repository currently contains **Phase 1 foundation**, not a complete TMS. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for exact scope.
+Multi-tenant transport management SaaS for Indian logistics teams. This repository currently contains **verified Phase 1 foundation**, not a complete TMS. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for exact scope.
 
 ## Local setup
 

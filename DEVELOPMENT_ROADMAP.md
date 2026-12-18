@@ -1,7 +1,7 @@
 # Development roadmap
 
 - Phase 0: inspect workspace; plan schema, architecture, security and environment. Done.
-- Phase 1: Next.js, Supabase Auth, verified registration, organization creation/switching, member invitations, RLS, permissions, basic layout. In progress pending live Supabase verification.
+- Phase 1: Next.js, Supabase Auth, verified registration, organization creation/switching, member invitations, RLS, permissions, basic layout. Complete on the confirmed development project; live Auth, browser flows, and two-tenant database isolation verified.
 - Phase 2: customer, fleet, driver, vendor and branch CRUD; private document storage.
 - Phase 3: booking allocation, transactional assignment, trip state machine, LR numbering/PDF.
 - Phase 4: mobile driver portal, location updates, expenses, POD.

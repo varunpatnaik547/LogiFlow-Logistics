@@ -1,35 +1,49 @@
 # Project status
 
-Current phase: **Phase 1 integration and verification. Phase 2 has not begun.** The user confirmed the configured Supabase project is disposable development. Supabase CLI labels its sole main branch “production” by platform convention; the user-confirmed project was created for this work and had zero public tables before migrations.
+**Current phase:** Phase 1 complete on the user-confirmed disposable development Supabase project. Phase 2 has not begun. This is a verified SaaS foundation, not the full transport-management MVP.
 
-## Implemented and applied
+The Supabase CLI calls this project's sole main branch “production.” The user confirmed the project itself is disposable development; it had zero public tables before the Phase 1 migrations. No customer production project or data was used.
 
-- Next.js App Router, Supabase Auth, email verification callback, password reset form, organization onboarding/switching, owner invitations, permission matrix and tenant-aware RLS.
-- `202612170001_foundation.sql`: applied to the confirmed development project.
-- `202612170002_membership_visibility.sql`: applied; lets non-owner users read their own active membership.
-- `202612170003_authenticated_reads.sql`: applied after live tests found authenticated users lacked table SELECT privileges. It grants SELECT only; direct table writes remain denied.
-- The forgot-password page now reports Supabase email rate limiting accurately. Registration and reset error pages show their error state. Basic response security headers are configured.
+## Completed foundation
 
-## Verification actually run
+Next.js App Router, Supabase Auth, verified registration, login, logout, password reset, organization onboarding and switching, owner invitations, a centralized permission matrix, protected routes, tenant-aware RLS, basic dashboard/team/settings, audit entries, and response security headers. Invitation tokens now appear in one-time form state on the owner page, not in the owner's URL.
 
-- All three migration files parsed with PostgreSQL SQL parser `pglast` 7.25. Supabase CLI dry run showed only expected migrations before each push; final dry run reported remote up to date.
-- Read-only database inventory: all seven foundation tables, eight functions, seven triggers, three named indexes and seven RLS policies present; RLS enabled on all seven tables; authenticated SELECT grants present; no authenticated INSERT/UPDATE/DELETE grants.
-- Auth API: two disposable test accounts registered; confirmation emails arrived; links verified accounts; password sign-in confirmed both identities; logout invalidated a session.
-- Direct REST/RPC: two independent organizations created; both users can read their own organization; cross-tenant reads across organizations, members, settings, branches, invitations and audit logs returned no rows; cross-tenant create/update/delete attempts denied; cross-tenant switch and invite RPCs denied; anonymous organization creation denied.
-- Invitation: matching verified account accepted; invalid token and replay denied; mismatched email denied. Booking executive cannot invite/elevate role or directly update membership/profile. Authorized switching between two organizations succeeded.
-- Suspended membership: organization read, own suspended membership read and switching denied. Test membership restored to active afterward.
-- Browser: anonymous protected-route redirect, login, dashboard, logout, organization switching, booking-executive team-page denial, and organization onboarding passed.
-- TypeScript, scoped ESLint, Vitest (1 test), and a clean production build passed after the auth feedback and security-header changes.
-- Local HTTP header check: `nosniff`, frame denial, `no-referrer`, and restrictive Permissions-Policy present; `X-Powered-By` absent. Browser auth/switch suite passed again after the header change.
-- Supabase Auth password-reset email request returned `over_email_send_rate_limit` after the two signup emails; the browser forgot-password page correctly showed the retry message.
+## Applied migrations
 
-## Pending and limitations
+- `202612170001_foundation.sql`: core tables, functions, triggers, indexes and RLS.
+- `202612170002_membership_visibility.sql`: self-membership visibility and pre-existing Auth profile backfill.
+- `202612170003_authenticated_reads.sql`: narrow authenticated SELECT grants required for PostgREST; no direct table write grants.
 
-- **Phase 1 is not complete.** Full password reset and app callback email verification remain untested because the hosted built-in mailer permits two messages per hour. Browser scripts are prepared to run both flows in the next email window.
-- The initial two accounts were confirmed through Supabase verification links, then signed in through the API. The app's `/auth/callback` exchange still needs its browser test.
-- No production resources, external paid integrations or service-role key were used. `.env.local` holds only public values and is ignored by Git; this mounted filesystem does not preserve restrictive Unix mode bits. Test passwords and browser recovery state are in mode-0600 `/tmp` files, outside Git.
-- Phase 2–9 operational modules, storage policies, rate limiting beyond Supabase defaults, and platform administration remain out of scope. No operational module is claimed complete.
+All three files passed PostgreSQL syntax parsing. Each push was preceded by a CLI dry run against the exact linked project ref; the final dry run reported the remote database up to date. No seed file was applied.
 
-## Next
+## Tests actually executed
 
-After the hosted email limit clears, run the prepared browser registration confirmation and password-reset tests, rerun verification and build, then mark Phase 1 complete only if both flows pass. Keep Phase 2 on hold.
+### Database inventory
+
+Read-only `scripts/verify-foundation.sql` reported no missing tables, functions, triggers, named indexes or policies; no RLS-disabled tables; no missing authenticated SELECT grants; and no unexpected authenticated INSERT, UPDATE or DELETE grants.
+
+### Authentication and browser flows
+
+- Two disposable accounts registered through the Auth API; both confirmation emails arrived and verified the accounts. Password sign-in worked for both.
+- A third disposable account registered through the web form; its email link passed through `/auth/callback` and reached organization onboarding.
+- Browser tests passed for anonymous protected-route redirect, owner login/dashboard/logout, organization creation and switching, and booking-executive team-page denial.
+- Browser password reset passed end to end: request email, follow link through `/auth/callback`, update password, reject old password, accept new password.
+- The hosted mailer returned `over_email_send_rate_limit` after two initial signup emails; the browser correctly displayed a retry message. A later email window completed the reset test.
+
+### Tenant and permission isolation
+
+Before inviting either account into the other's organization, two independent test organizations were created. Both accounts read their own organization; cross-tenant reads of organizations, memberships, settings, branches, invitations and audit logs returned no rows. Cross-tenant create, update, delete, switch and invite attempts were denied through direct REST/RPC calls. Anonymous organization creation was denied.
+
+Matching-email invitation acceptance passed; invalid token, replay, and mismatched-email attempts were denied. Direct role elevation and profile writes were denied. An invited booking executive switched between authorized organizations but could not access the team page. A temporarily suspended membership could not read its organization or switch to it; the test membership was restored to active afterward.
+
+### Local quality gates
+
+TypeScript, scoped ESLint, Vitest (1 unit test), and a clean Next.js production build passed. Browser tests were rerun after security-header changes. Local HTTP responses had `nosniff`, frame denial, `no-referrer`, and restrictive Permissions-Policy; `X-Powered-By` was absent. The invitation form was tested after its token-handling change.
+
+## Known limits
+
+Phase 1 is complete as a foundation. Operational modules, private storage and storage RLS, subscription enforcement, customer/driver row assignment, rate limiting beyond Supabase defaults, a nonce-based CSP, platform administration, and full transport workflow tests belong to later phases. The hosted built-in email service allows only two emails per hour; production email delivery needs an approved provider.
+
+`.env.local` contains only public project values and is ignored by Git. This mounted filesystem does not preserve restrictive Unix mode bits, so server secrets must not be stored here. Temporary test passwords and browser state were removed from `/tmp` after verification.
+
+**Deployment:** No GitHub remote publication or Vercel deployment performed. **External paid integrations:** Disabled. **Next:** Phase 2 only when the user requests it.
