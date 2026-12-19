@@ -1,0 +1,17 @@
+import Link from 'next/link';
+import { requireMembership } from '@/lib/auth';
+import { can } from '@/lib/permissions';
+import { recordAdvance, reverseAdvance } from '@/app/finance-actions';
+
+export default async function Advances({searchParams}:{searchParams:Promise<{error?:string}>}){
+ const {supabase,organizationId,role}=await requireMembership('finance.read');
+ const query=await searchParams;
+ const [{data:advances},{data:trips}]=await Promise.all([
+  supabase.from('driver_advances').select('id,trip_id,driver_id,amount,payment_date,payment_method,reference,notes,status,reversal_reason,created_at').eq('organization_id',organizationId).order('created_at',{ascending:false}).limit(200),
+  supabase.from('trips').select('id,trip_number,driver_id,status').eq('organization_id',organizationId).not('driver_id','is',null).order('created_at',{ascending:false}).limit(200),
+ ]);
+ const tripNames=new Map((trips??[]).map(t=>[t.id,t.trip_number]));
+ return <><Link className="text-teal-700 text-sm" href="/trips">← Trips</Link><h1 className="text-3xl font-bold mt-3">Driver advances</h1><p className="text-sm text-slate-600 mt-2">Recorded cash disbursements are separate from submitted expenses. Reversals remain in the audit trail.</p>{query.error&&<p role="alert" className="text-red-700 mt-3">Advance action failed. Check the trip, reference, amount and permissions.</p>}
+ {can(role,'finance.write')&&<section className="card p-5 mt-6"><h2 className="font-semibold">Record advance</h2><form action={recordAdvance} className="grid sm:grid-cols-3 gap-3 mt-4"><label className="text-sm">Assigned trip<select name="trip_id" required><option value="">Choose trip</option>{trips?.filter(t=>t.status!=='cancelled').map(t=><option key={t.id} value={t.id}>{t.trip_number}</option>)}</select></label><label className="text-sm">Amount (INR)<input name="amount" type="number" min="0.01" max="1000000" step="0.01" required/></label><label className="text-sm">Payment date<input name="payment_date" type="date" defaultValue={new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'})} required/></label><label className="text-sm">Method<select name="payment_method"><option value="cash">Cash</option><option value="upi">UPI</option><option value="bank_transfer">Bank transfer</option><option value="cheque">Cheque</option></select></label><label className="text-sm">Unique reference<input name="reference" minLength={3} maxLength={100} required/></label><label className="text-sm">Notes<input name="notes" maxLength={1000}/></label><button className="btn self-end">Record advance</button></form></section>}
+ <section className="card p-5 mt-6"><h2 className="font-semibold">Advance ledger</h2>{advances?.map(a=><div key={a.id} className="border-t py-3 mt-3 text-sm"><strong>{a.reference}</strong> · {tripNames.get(a.trip_id)??a.trip_id} · INR {a.amount} · {a.status}<p className="text-slate-600">{a.payment_date} · {a.payment_method}{a.notes?` · ${a.notes}`:''}</p>{a.reversal_reason&&<p className="text-red-700">Reversed: {a.reversal_reason}</p>}{can(role,'finance.write')&&a.status==='recorded'&&<form action={reverseAdvance} className="flex gap-2 mt-2"><input type="hidden" name="advance_id" value={a.id}/><input name="reason" placeholder="Reversal reason" minLength={5} maxLength={500} required className="max-w-xs"/><button className="text-red-700">Reverse</button></form>}</div>)}{!advances?.length&&<p className="text-sm text-slate-500 mt-3">No advances recorded.</p>}</section></>;
+}

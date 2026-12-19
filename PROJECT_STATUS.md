@@ -1,6 +1,6 @@
 # Project status
 
-**Current phase:** Phases 1 through 4 complete on the user-confirmed disposable development Supabase project. Phase 5 has not started; this is not the full transport-management MVP.
+**Current phase:** Phases 1 through 4 complete on the user-confirmed disposable development Supabase project. Phase 5 is in progress; this is not the full transport-management MVP.
 
 The Supabase CLI calls this project's sole main branch “production.” The user confirmed the project itself is disposable development; it had zero public tables before the Phase 1 migrations. No customer production project or data was used.
 
@@ -95,4 +95,14 @@ Applied reviewed, parsed and dry-run migrations `202612180008_phase4_driver_oper
 
 **Known limits:** Expense approvals, advances and settlements are Phase 5. Offline drafts work in an already-open page; the service worker serves a generic offline shell but has no background sync. Browser location is user-initiated only and does not offer continuous tracking. The location trail uses actual reported coordinates in a local schematic view without a geographic basemap or external map provider; automatic location retention and purge are not scheduled. Evidence upload and its metadata RPC span separate services: server actions attempt cleanup on database failure, but a broken network can leave an orphan object. Hindi labels exist in the quick-action translation dictionary; full portal localization is unfinished. These items need review before production use. Fictional development fixtures remain for inspection. No customer production data was used; credentials stayed in a user-owned mode-0600 file outside Git and were never printed or committed.
 
-**Deployment:** Phase 4 is committed locally. No Vercel deployment or customer production database work. **External paid integrations:** Disabled. **Next:** Await separate authorization for Phase 5.
+**Deployment:** No Vercel deployment or customer production database work. **External paid integrations:** Disabled. **Next:** Continue Phase 5 below.
+
+## Phase 5 financial operations — in progress
+
+Applied the parsed and dry-run migration `202612190002_phase5_expense_approvals_and_advances.sql` to the same confirmed disposable development project. It adds an append-only expense review history and a driver advance ledger with precise PostgreSQL `numeric(15,2)` amounts, unique tenant payment references, reversal reasons, composite tenant foreign keys, RLS and direct-write revocation. Role-checked transactional RPCs review expenses, record advances and reverse advances. The manager trip page can review submitted expenses; owners and accountants can record and reverse advances through the new ledger page. No service-role credentials were used.
+
+**Live authenticated checks:** `node scripts/phase5-opening-integration.mjs` passed **17 assertions** with two verified normal user sessions and two independent new organizations. It covered cross-tenant reads, direct insert/update/delete denial, foreign RPC denial, fractional-paise rejection, duplicate reference rejection, retained reversal history, accountant role access, audited expense review and final-state immutability. The read-only remote inventory found two tables, two RLS-enabled tables, two read policies, three composite tenant foreign keys, three RPCs and zero authenticated direct-write grants. Final migration dry run reported up to date.
+
+**Local checks:** TypeScript, ESLint (zero errors, one existing `postcss.config.mjs` warning) and six Vitest tests passed. The Next.js production build passed.
+
+**Outstanding Phase 5 work:** Driver reimbursement/repayment and final settlement, vendor hire costs and settlements, invoices and PDF, tax configuration, credit notes and amendments, payment allocation and reversals, outstanding balances, trip contribution, full finance browser and tenant-isolation tests. Do not call Phase 5 complete or start Phase 6 until these are implemented and live-verified.
