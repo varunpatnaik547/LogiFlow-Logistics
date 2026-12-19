@@ -33,3 +33,74 @@ export async function reverseAdvance(form:FormData){
  if(error)redirect('/finance/advances?error=reverse');
  revalidatePath('/finance/advances');redirect('/finance/advances');
 }
+export async function openDriverSettlement(form:FormData){
+ const {supabase,organizationId}=await requireMembership('finance.write');
+ const tripId=id.parse(form.get('trip_id'));
+ const {error}=await supabase.rpc('open_driver_settlement',{p_org:organizationId,p_trip:tripId});
+ if(error)redirect('/finance/settlements?error=open');
+ revalidatePath('/finance/settlements');redirect('/finance/settlements');
+}
+export async function recordDriverSettlementTransfer(form:FormData){
+ const {supabase,organizationId}=await requireMembership('finance.write');
+ const parsed=z.object({settlement_id:id,direction:z.enum(['reimbursement','repayment']),amount,payment_date:z.iso.date(),payment_method:z.enum(['cash','upi','bank_transfer','cheque']),reference:z.string().trim().min(3).max(100)}).safeParse(Object.fromEntries(form));
+ if(!parsed.success)redirect('/finance/settlements?error=validation');
+ const d=parsed.data;
+ const {error}=await supabase.rpc('record_driver_settlement_transfer',{p_org:organizationId,p_settlement:d.settlement_id,p_direction:d.direction,p_amount:d.amount,p_date:d.payment_date,p_method:d.payment_method,p_reference:d.reference});
+ if(error)redirect('/finance/settlements?error=transfer');
+ revalidatePath('/finance/settlements');redirect('/finance/settlements');
+}
+export async function reverseDriverSettlementTransfer(form:FormData){
+ const {supabase,organizationId}=await requireMembership('finance.write');
+ const transferId=id.parse(form.get('transfer_id')),reason=z.string().trim().min(5).max(500).parse(form.get('reason'));
+ const {error}=await supabase.rpc('reverse_driver_settlement_transfer',{p_org:organizationId,p_transfer:transferId,p_reason:reason});
+ if(error)redirect('/finance/settlements?error=reverse');
+ revalidatePath('/finance/settlements');redirect('/finance/settlements');
+}
+export async function approveDriverSettlement(form:FormData){
+ const {supabase,organizationId}=await requireMembership('finance.write');
+ const settlementId=id.parse(form.get('settlement_id'));
+ const {error}=await supabase.rpc('approve_driver_settlement',{p_org:organizationId,p_settlement:settlementId});
+ if(error)redirect('/finance/settlements?error=approve');
+ revalidatePath('/finance/settlements');redirect('/finance/settlements');
+}
+export async function recordVendorHireCost(form:FormData){
+ const {supabase,organizationId}=await requireMembership('finance.write');
+ const parsed=z.object({trip_id:id,amount,notes:z.string().trim().max(1000)}).safeParse(Object.fromEntries(form));
+ if(!parsed.success)redirect('/finance/vendors?error=validation');
+ const {error}=await supabase.rpc('record_vendor_hire_cost',{p_org:organizationId,p_trip:parsed.data.trip_id,p_amount:parsed.data.amount,p_notes:parsed.data.notes||null});
+ if(error)redirect('/finance/vendors?error=cost');revalidatePath('/finance/vendors');redirect('/finance/vendors');
+}
+export async function voidVendorHireCost(form:FormData){
+ const {supabase,organizationId}=await requireMembership('finance.write');
+ const costId=id.parse(form.get('cost_id')),reason=z.string().trim().min(5).max(500).parse(form.get('reason'));
+ const {error}=await supabase.rpc('void_vendor_hire_cost',{p_org:organizationId,p_cost:costId,p_reason:reason});
+ if(error)redirect('/finance/vendors?error=void');revalidatePath('/finance/vendors');redirect('/finance/vendors');
+}
+export async function openVendorSettlement(form:FormData){
+ const {supabase,organizationId}=await requireMembership('finance.write');const costId=id.parse(form.get('cost_id'));
+ const {error}=await supabase.rpc('open_vendor_settlement',{p_org:organizationId,p_cost:costId});
+ if(error)redirect('/finance/vendors?error=open');revalidatePath('/finance/vendors');redirect('/finance/vendors');
+}
+export async function recordVendorPayment(form:FormData){
+ const {supabase,organizationId}=await requireMembership('finance.write');
+ const parsed=z.object({settlement_id:id,amount,payment_date:z.iso.date(),payment_method:z.enum(['cash','upi','bank_transfer','cheque']),reference:z.string().trim().min(3).max(100)}).safeParse(Object.fromEntries(form));
+ if(!parsed.success)redirect('/finance/vendors?error=validation');const d=parsed.data;
+ const {error}=await supabase.rpc('record_vendor_settlement_payment',{p_org:organizationId,p_settlement:d.settlement_id,p_amount:d.amount,p_date:d.payment_date,p_method:d.payment_method,p_reference:d.reference});
+ if(error)redirect('/finance/vendors?error=payment');revalidatePath('/finance/vendors');redirect('/finance/vendors');
+}
+export async function reverseVendorPayment(form:FormData){
+ const {supabase,organizationId}=await requireMembership('finance.write');const paymentId=id.parse(form.get('payment_id')),reason=z.string().trim().min(5).max(500).parse(form.get('reason'));
+ const {error}=await supabase.rpc('reverse_vendor_settlement_payment',{p_org:organizationId,p_payment:paymentId,p_reason:reason});
+ if(error)redirect('/finance/vendors?error=reverse');revalidatePath('/finance/vendors');redirect('/finance/vendors');
+}
+export async function approveVendorSettlement(form:FormData){
+ const {supabase,organizationId}=await requireMembership('finance.write');const settlementId=id.parse(form.get('settlement_id'));
+ const {error}=await supabase.rpc('approve_vendor_settlement',{p_org:organizationId,p_settlement:settlementId});
+ if(error)redirect('/finance/vendors?error=approve');revalidatePath('/finance/vendors');redirect('/finance/vendors');
+}
+export async function amendVendorHireCost(form:FormData){
+ const {supabase,organizationId}=await requireMembership('finance.write');const d=z.object({cost_id:id,amount,reason:z.string().trim().min(5).max(500)}).safeParse(Object.fromEntries(form));
+ if(!d.success)redirect('/finance/vendors?error=validation');
+ const {error}=await supabase.rpc('amend_vendor_hire_cost',{p_org:organizationId,p_cost:d.data.cost_id,p_amount:d.data.amount,p_reason:d.data.reason});
+ if(error)redirect('/finance/vendors?error=amend');revalidatePath('/finance/vendors');redirect('/finance/vendors');
+}
