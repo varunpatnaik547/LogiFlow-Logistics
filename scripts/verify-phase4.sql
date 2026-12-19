@@ -1,5 +1,5 @@
 with required_tables(name) as(values('vehicle_locations'),('trip_expenses'),('proof_of_delivery'),('driver_issues')),
-required_functions(name) as(values('link_driver_user'),('is_assigned_driver'),('driver_transition_trip'),('record_driver_location'),('submit_driver_expense'),('submit_driver_pod'),('review_driver_pod'),('report_driver_issue'))
+required_functions(name) as(values('link_driver_user'),('is_assigned_driver'),('driver_transition_trip'),('record_driver_location'),('submit_driver_expense'),('submit_driver_pod'),('review_driver_pod'),('report_driver_issue'),('set_member_status'))
 select
  (select coalesce(jsonb_agg(name),'[]'::jsonb) from required_tables where not exists(select 1 from pg_tables where schemaname='public' and tablename=name)) missing_tables,
  (select coalesce(jsonb_agg(t.name),'[]'::jsonb) from required_tables t join pg_class c on c.relname=t.name join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and not c.relrowsecurity) rls_disabled,

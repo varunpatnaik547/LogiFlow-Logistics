@@ -14,3 +14,9 @@ export async function createOrganization(form: FormData) { const { supabase, use
 export type InviteState = { error: string | null; url: string | null };
 export async function inviteMember(_previous: InviteState, form: FormData): Promise<InviteState> { const { supabase, organizationId } = await requireMembership('members.invite'); const input = z.object({ email: z.email(), role: z.enum(['operations_manager','booking_executive','accountant','driver','customer']) }).safeParse({ email: form.get('email'), role: form.get('role') }); if (!input.success) return { error: 'Enter a valid email and role.', url: null }; const { data: token, error } = await supabase.rpc('invite_member', { p_organization_id: organizationId, p_email: input.data.email, p_role: input.data.role }); if (error || !token) return { error: 'Invitation could not be created. Check for a pending invitation.', url: null }; revalidatePath('/members'); return { error: null, url: `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/invite?token=${encodeURIComponent(token)}` }; }
 export async function switchOrganization(form: FormData) { const { supabase } = await requireUser(); const id = z.uuid().parse(form.get('organization_id')); const { error } = await supabase.rpc('switch_organization', { p_organization_id: id }); if (error) redirect('/dashboard?error=switch'); revalidatePath('/', 'layout'); redirect('/dashboard'); }
+export async function setMemberStatus(form:FormData){
+ const {supabase,organizationId}=await requireMembership('members.manage');
+ const userId=z.uuid().parse(form.get('user_id'));const status=z.enum(['active','suspended']).parse(form.get('status'));
+ const {error}=await supabase.rpc('set_member_status',{p_org:organizationId,p_user:userId,p_status:status});
+ if(error)redirect('/members?error=status');revalidatePath('/members');redirect('/members?success=status');
+}

@@ -59,5 +59,17 @@ const otherPod=await b.from('proof_of_delivery').select('id').eq('trip_id',other
 const directPod=await b.from('proof_of_delivery').delete().eq('id',secondPod.id);ok(Boolean(directPod.error),'direct POD deletion denied');
 const managerPod=await a.from('proof_of_delivery').select('id,status').eq('id',secondPod.id).single();ok(managerPod.data?.status==='verified','manager can read verified POD');
 const browserFixture=await tripFixture(vehicle,driver); // Fresh loading-stage trip for browser workflow.
+const selfStatus=await b.rpc('set_member_status',{p_org:orgA,p_user:bid,p_status:'suspended'});ok(Boolean(selfStatus.error),'driver cannot suspend own membership');
+await rpc(a,'set_member_status',{p_org:orgA,p_user:bid,p_status:'suspended'});
+try{
+ const revokedTrip=await b.from('trips').select('id').eq('id',browserFixture.trip);ok(!revokedTrip.error&&revokedTrip.data.length===0,'suspended driver loses assigned trip read');
+ const revokedLocation=await b.from('vehicle_locations').select('id').eq('id',location);ok(!revokedLocation.error&&revokedLocation.data.length===0,'suspended driver loses location read');
+ const revokedExpense=await b.from('trip_expenses').select('id').eq('id',expenseId);ok(!revokedExpense.error&&revokedExpense.data.length===0,'suspended driver loses expense read');
+ const revokedPod=await b.from('proof_of_delivery').select('id').eq('id',secondPod.id);ok(!revokedPod.error&&revokedPod.data.length===0,'suspended driver loses POD read');
+ const revokedSigned=await b.storage.from('driver-evidence').createSignedUrl(receiptPath,60);ok(Boolean(revokedSigned.error),'suspended driver cannot generate receipt signed URL');
+ const revokedPodSigned=await b.storage.from('driver-evidence').createSignedUrl(secondPod.path,60);ok(Boolean(revokedPodSigned.error),'suspended driver cannot generate POD signed URL');
+ const revokedDownload=await b.storage.from('driver-evidence').download(receiptPath);ok(Boolean(revokedDownload.error),'suspended driver cannot download private receipt');
+}finally{await rpc(a,'set_member_status',{p_org:orgA,p_user:bid,p_status:'active'});}
+const restored=await b.from('trips').select('id').eq('id',browserFixture.trip);ok(restored.data?.length===1,'restored driver regains only authorized trip');
 fs.writeFileSync('/tmp/logiflow-phase4-fixture.json',JSON.stringify({orgA,orgB,own,other,driver,vehicle,receiptId,receiptPath,podId:secondPod.id,browserFixture}));
 console.log(`PASS Phase 4 authenticated integration: ${passed} assertions`);
