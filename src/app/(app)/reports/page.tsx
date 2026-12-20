@@ -1,0 +1,12 @@
+import Link from 'next/link';
+import { loadReport, reportFilters } from '@/lib/reports';
+
+export default async function Reports({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
+  const input = await searchParams;
+  const parsed = reportFilters.safeParse(input);
+  const filters = parsed.success ? parsed.data : reportFilters.parse({});
+  const { rows, count, columns } = await loadReport(filters);
+  const params = new URLSearchParams({ kind: filters.kind, ...(filters.from ? { from: filters.from } : {}), ...(filters.to ? { to: filters.to } : {}) });
+  const pages = Math.max(1, Math.ceil(count / 50));
+  return <><h1 className="text-3xl font-bold">Reports</h1><p className="text-slate-600 mt-2">Tenant-scoped operational and invoice figures. Trip contribution excludes company overhead.</p><form method="get" className="card p-5 grid sm:grid-cols-4 gap-3 mt-6"><label>Report<select name="kind" defaultValue={filters.kind}><option value="trips">Trip contribution</option><option value="invoices">Invoice balances</option></select></label><label>From<input type="date" name="from" defaultValue={filters.from ?? ''}/></label><label>To<input type="date" name="to" defaultValue={filters.to ?? ''}/></label><button className="btn self-end">Apply</button></form><div className="flex gap-4 items-center mt-5"><a className="text-teal-700" href={`/api/reports/export?${params}`}>Download CSV</a><span className="text-slate-500 text-sm">Use browser print to save this report.</span></div><div className="overflow-x-auto card mt-5"><table className="min-w-full text-sm"><thead><tr>{columns.map(column => <th key={column} className="text-left p-3 border-b">{column.replaceAll('_', ' ')}</th>)}</tr></thead><tbody>{rows.map((row, index) => <tr key={index}>{columns.map(column => <td key={column} className="p-3 border-b whitespace-nowrap">{String(row[column] ?? '')}</td>)}</tr>)}</tbody></table>{rows.length === 0 && <p className="p-5 text-slate-500">No matching records.</p>}</div><div className="flex gap-4 mt-5 text-sm"><span>{count} records · page {filters.page} of {pages}</span>{filters.page > 1 && <Link className="text-teal-700" href={`/reports?${params}&page=${filters.page - 1}`}>Previous</Link>}{filters.page < pages && <Link className="text-teal-700" href={`/reports?${params}&page=${filters.page + 1}`}>Next</Link>}</div><p className="text-xs text-slate-500 mt-4">CSV exports are limited to 5,000 records. Narrow the date range for larger reports.</p></>;
+}
