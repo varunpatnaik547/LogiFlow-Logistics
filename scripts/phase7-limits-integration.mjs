@@ -1,0 +1,92 @@
+import fs from 'node:fs';
+import crypto from 'node:crypto';
+import { createClient } from '@supabase/supabase-js';
+
+const vars = Object.fromEntries(fs.readFileSync('.env.local', 'utf8').split('\n').filter(line => line.includes('=')).map(line => { const at = line.indexOf('='); return [line.slice(0, at), line.slice(at + 1)]; }));
+const users = JSON.parse(fs.readFileSync(process.env.LOGIFLOW_TEST_USERS_FILE || '/home/varun/logiflow-phase6-test-users.json', 'utf8'));
+const make = () => createClient(vars.NEXT_PUBLIC_SUPABASE_URL, vars.NEXT_PUBLIC_SUPABASE_ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(15000) }) } });
+const a = make(), b = make(), c = make();
+let passed = 0;
+function ok(value, label) { if (!value) throw Error(label); passed++; console.log('PASS', label); }
+async function rpc(client, name, args) { for (let attempt = 0; attempt < 3; attempt++) { const { data, error } = await client.rpc(name, args); if (!error) return data; if (error.code || attempt === 2) throw Error(`${name}: ${error.code} ${error.message}`); await new Promise(resolve => setTimeout(resolve, 500 * (attempt + 1))); } }
+for (const [client, user] of [[a, users.a], [b, users.b], [c, users.c]]) { const { data, error } = await client.auth.signInWithPassword(user); if (error || !data.user?.email_confirmed_at) throw Error('Three verified normal sessions required'); }
+console.log('INFO verified sessions ready');
+const aid = (await a.auth.getUser()).data.user.id, cid = (await c.auth.getUser()).data.user.id;
+const marker = crypto.randomBytes(4).toString('hex');
+const orgA = await rpc(a, 'create_organization', { p_name: `Phase7 Capacity A ${marker}`, p_phone: '9876543210', p_city: 'Raipur', p_state: 'Chhattisgarh' });
+console.log('INFO first test organization ready');
+const orgC = await rpc(c, 'create_organization', { p_name: `Phase7 Capacity C ${marker}`, p_phone: '9876543211', p_city: 'Bhilai', p_state: 'Chhattisgarh' });
+console.log('INFO second test organization ready');
+const { data: catalog, error: catalogError } = await a.from('saas_plans').select('code,monthly_price_paise,max_members,max_vehicles,max_monthly_bookings');
+const expected = { starter: [99900, 5, 15, 250], growth: [249900, 15, 50, 1000], pro: [499900, 30, 150, 5000] };
+ok(!catalogError && Object.entries(expected).every(([code, values]) => { const plan = catalog.find(row => row.code === code); return plan && [plan.monthly_price_paise, plan.max_members, plan.max_vehicles, plan.max_monthly_bookings].every((value, index) => value === values[index]); }) && catalog.some(row => row.code === 'trial'), 'approved prices and limits published with trial preserved');
+const { data: trial, error: trialError } = await a.rpc('organization_entitlements', { p_organization_id: orgA });
+ok(!trialError && trial[0].current_members === 1 && trial[0].can_create, 'new organization provisions active trial in same transaction');
+for (const [account, role] of [[b, 'customer'], [c, 'driver']]) {
+  const email = account === b ? users.b.email : users.c.email;
+  const invitation = await rpc(a, 'invite_member', { p_organization_id: orgA, p_email: email, p_role: role });
+  await rpc(account, 'accept_invitation', { p_token: invitation });
+}
+const { data: joined } = await a.rpc('organization_entitlements', { p_organization_id: orgA });
+ok(joined?.[0]?.current_members === 3, 'accepted invitations consume active-user capacity transactionally');
+const { data: admin, error: adminError } = await a.rpc('is_platform_admin');
+ok(!adminError && admin === true, 'explicit development platform administrator is authorized');
+const nonAdmin = await c.rpc('platform_subscription_summary', { p_limit: 5, p_offset: 0 });
+ok(nonAdmin.error?.code === '42501', 'tenant owner has no platform reporting permission');
+const adminSummary = await rpc(a, 'platform_subscription_summary', { p_limit: 100, p_offset: 0 });
+ok(adminSummary.some(row => row.organization_id === orgA) && adminSummary.some(row => row.organization_id === orgC), 'platform summary shows both organizations without tenant business details');
+const cross = await c.from('organization_subscriptions').select('organization_id').eq('organization_id', orgA);
+ok(!cross.error && cross.data.length === 0, 'platform administrator assignment does not weaken tenant RLS');
+const adminTable = await c.from('platform_admins').select('user_id');
+ok(Boolean(adminTable.error), 'authenticated tenants cannot enumerate platform administrators');
+const forgedBilling = await c.from('saas_billing_events').insert({ organization_id: orgC, plan_code: 'growth', provider: 'razorpay', provider_event_id: `evt_${marker}`, event_type: 'payment.captured', amount_paise: 249900, occurred_at: new Date().toISOString() });
+ok(Boolean(forgedBilling.error), 'tenant cannot forge payment history through direct API');
+const foreignBilling = await c.from('saas_billing_events').select('id').eq('organization_id', orgA);
+ok(!foreignBilling.error && foreignBilling.data.length === 0, 'billing history remains tenant isolated');
+const forbiddenControl = await c.rpc('platform_manage_subscription', { p_org: orgC, p_plan: 'growth', p_status: 'trialing', p_period_end: new Date(Date.now() + 14 * 86400000).toISOString(), p_grace_end: null, p_reason: 'Unauthorized tenant upgrade test' });
+ok(forbiddenControl.error?.code === '42501', 'tenant owner cannot alter own subscription through platform RPC');
+const exp = new Date(Date.now() + 14 * 86400000).toISOString();
+await rpc(a, 'platform_manage_subscription', { p_org: orgC, p_plan: 'growth', p_status: 'trialing', p_period_end: exp, p_grace_end: null, p_reason: 'Verified development upgrade test' });
+const upgraded = await rpc(c, 'organization_entitlements', { p_organization_id: orgC });
+ok(upgraded[0].plan_code === 'growth' && upgraded[0].max_members === 15, 'audited plan upgrade changes owner entitlements');
+await rpc(a, 'platform_manage_subscription', { p_org: orgC, p_plan: 'trial', p_status: 'past_due', p_period_end: exp, p_grace_end: new Date(Date.now() + 16 * 86400000).toISOString(), p_reason: 'Verified development grace test' });
+const grace = await rpc(c, 'organization_entitlements', { p_organization_id: orgC });
+ok(grace[0].subscription_status === 'past_due' && grace[0].can_create, 'past-due grace preserves limited create access');
+await rpc(a, 'platform_manage_subscription', { p_org: orgC, p_plan: 'trial', p_status: 'expired', p_period_end: exp, p_grace_end: null, p_reason: 'Verified development expiry test' });
+const expired = await rpc(c, 'organization_entitlements', { p_organization_id: orgC });
+ok(expired[0].subscription_status === 'expired' && !expired[0].can_create, 'expired subscription has no new-create entitlement');
+const deniedVehicle = await c.from('vehicles').insert({ organization_id: orgC, created_by: cid, registration_number: `CG07X${marker}`, vehicle_type: 'Truck', ownership_type: 'owned', payload_capacity: 1 });
+ok(Boolean(deniedVehicle.error) && deniedVehicle.error.message.includes('Subscription'), 'expired tenant cannot add vehicle through direct API');
+const { data: history } = await c.from('subscription_history').select('event_type').eq('organization_id', orgC);
+ok(history?.length >= 3, 'owner sees audited subscription lifecycle');
+const foreignHistory = await b.from('subscription_history').select('id').eq('organization_id', orgC);
+ok(!foreignHistory.error && foreignHistory.data.length === 0, 'other authenticated user cannot read subscription history');
+await rpc(a, 'platform_manage_subscription', { p_org: orgC, p_plan: 'trial', p_status: 'trialing', p_period_end: exp, p_grace_end: null, p_reason: 'Restore development trial after tests' });
+const unauthorizedPlan = await c.rpc('platform_update_plan', { p_code: 'starter', p_price_paise: 99900, p_members: 5, p_vehicles: 15, p_bookings: 250, p_reason: 'Unauthorized catalog edit test' });
+ok(unauthorizedPlan.error?.code === '42501', 'tenant owner cannot edit platform plan catalog');
+await rpc(a, 'platform_update_plan', { p_code: 'starter', p_price_paise: 99900, p_members: 5, p_vehicles: 15, p_bookings: 250, p_reason: 'Verify audited approved plan values' });
+const audit = await rpc(a, 'platform_recent_audit', { p_limit: 20 });
+ok(audit.some(row => row.action === 'plan.updated') && audit.some(row => row.action === 'subscription.adjusted'), 'platform plan and lifecycle changes appear in audited control plane');
+await rpc(a, 'platform_set_organization_status', { p_org: orgC, p_status: 'suspended', p_reason: 'Verify development tenant suspension' });
+const suspendedRead = await c.from('organizations').select('id').eq('id', orgC);
+ok(!suspendedRead.error && suspendedRead.data.length === 0, 'suspended organization membership loses tenant read access');
+await rpc(a, 'platform_set_organization_status', { p_org: orgC, p_status: 'trial', p_reason: 'Restore development tenant after suspension' });
+const restoredRead = await c.from('organizations').select('id').eq('id', orgC);
+ok(!restoredRead.error && restoredRead.data.length === 1, 'reactivated organization restores tenant access');
+const customerId = (await a.from('customers').insert({ organization_id: orgA, created_by: aid, company_name: `Capacity Test ${marker}`, phone: '9876543210' }).select('id').single()).data?.id;
+if (!customerId) throw Error('Customer fixture required');
+for (let n = 0; n < 9; n++) { const { error } = await a.from('vehicles').insert({ organization_id: orgA, created_by: aid, registration_number: `CG07V${marker}${n}`, vehicle_type: 'Truck', ownership_type: 'owned', payload_capacity: 1 }); if (error) throw Error(`Vehicle setup: ${error.code} ${error.message}`); }
+const vehicles = await Promise.all([9, 10].map(n => a.from('vehicles').insert({ organization_id: orgA, created_by: aid, registration_number: `CG07V${marker}${n}`, vehicle_type: 'Truck', ownership_type: 'owned', payload_capacity: 1 }).select('id')));
+ok(vehicles.filter(result => !result.error).length === 1 && vehicles.filter(result => result.error?.message.includes('vehicles limit reached')).length === 1, 'two concurrent vehicle inserts at last slot allow exactly one');
+const bookingData = { consignor: 'Capacity sender', consignee: 'Capacity receiver', pickup_address: 'Raipur depot', delivery_address: 'Nagpur depot', booking_date: new Date().toISOString().slice(0, 10), material_description: 'Test cargo', quantity: '1', quantity_unit: 'package', weight_kg: '100', freight_method: 'fixed', freight_rate: '100' };
+for (let batch = 0; batch < 19; batch++) { const results = await Promise.all(Array.from({ length: 5 }, () => a.rpc('create_booking', { p_org: orgA, p_customer: customerId, p_data: bookingData }))); for (const result of results) if (result.error) throw Error(`Booking setup: ${result.error.code} ${result.error.message}`); }
+for (let n = 0; n < 4; n++) await rpc(a, 'create_booking', { p_org: orgA, p_customer: customerId, p_data: bookingData });
+const bookings = await Promise.all(Array.from({ length: 2 }, () => a.rpc('create_booking', { p_org: orgA, p_customer: customerId, p_data: bookingData })));
+ok(bookings.filter(result => !result.error).length === 1 && bookings.filter(result => result.error?.message.includes('bookings limit reached')).length === 1, 'two concurrent booking creates at last monthly slot allow exactly one');
+const { data: usage } = await a.rpc('organization_entitlements', { p_organization_id: orgA });
+ok(usage?.[0]?.current_vehicles === 10 && usage?.[0]?.current_monthly_bookings === 100, 'usage dashboard reflects exact transactionally enforced counts');
+const { data: report, error: reportError } = await a.rpc('platform_billing_report', { p_month: new Date().toISOString().slice(0, 10) });
+ok(!reportError && report.length === 4 && report.every(row => row.captured_paise === 0 && row.refunded_paise === 0), 'platform billing report separates projected and actual receipts');
+const deniedReport = await c.rpc('platform_billing_report', { p_month: new Date().toISOString().slice(0, 10) });
+ok(deniedReport.error?.code === '42501', 'nonadmin cannot access platform billing report');
+console.log(`PASS Phase 7 limits integration: ${passed} assertions`);

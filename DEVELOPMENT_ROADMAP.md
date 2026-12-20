@@ -7,7 +7,7 @@
 - Phase 4: mobile driver portal, location updates, expenses, POD. Complete on the confirmed development project; 48 normal-user integration and 12 mobile browser assertions passed. Known limits are in PROJECT_STATUS.md.
 - Phase 5: approvals, settlements, invoices, payments, trip contribution. Complete on the confirmed development project; results and limits are in PROJECT_STATUS.md.
 - Phase 6: reports, exports, customer portal. Complete on the confirmed development project; three-account authenticated, browser and tenant-isolation tests passed.
-- Phase 7: plans, entitlements, Razorpay sandbox, platform control plane. In progress: trial catalog, subscription records, owner usage page and isolated entitlement reads are implemented; payment activation, enforcement and platform control plane remain.
+- Phase 7: plans, entitlements, Razorpay sandbox, platform control plane. In progress: approved paid plan catalog, transactional limits, subscription lifecycle controls, owner billing dashboard, audited platform control plane and billing reports are implemented on development. Razorpay remains disabled until real sandbox verification and durable reconciliation pass.
 - Phase 8: approved mapping, GPS, notification and e-way integrations.
 - Phase 9: security tests, accessibility, performance, backups and deployment.
 

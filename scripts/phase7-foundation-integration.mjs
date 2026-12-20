@@ -18,7 +18,7 @@ if (aError || cError || !aOwners?.length || !cOwners?.length) throw Error('Two o
 const orgA = aOwners[0].organization_id, orgC = cOwners.find(row => row.organization_id !== orgA)?.organization_id;
 if (!orgC) throw Error('Independent owner organization required');
 const { data: plans, error: planError } = await a.from('saas_plans').select('code,monthly_price_paise,max_members');
-ok(!planError && plans.length === 1 && plans[0].code === 'trial' && plans[0].monthly_price_paise === 0, 'published trial catalog has no invented paid prices');
+ok(!planError && plans.length === 4 && plans.some(plan => plan.code === 'trial' && plan.monthly_price_paise === 0), 'published plan catalog retains trial');
 const { data: own, error: ownError } = await a.rpc('organization_entitlements', { p_organization_id: orgA });
 ok(!ownError && own.length === 1 && own[0].plan_code === 'trial' && own[0].subscription_status === 'trialing' && own[0].current_members >= 1, 'owner reads backfilled trial and live usage');
 const { data: other, error: otherError } = await c.rpc('organization_entitlements', { p_organization_id: orgC });

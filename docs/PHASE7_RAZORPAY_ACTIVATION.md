@@ -1,0 +1,11 @@
+# Razorpay test-mode activation checklist
+
+The integration is disabled. `RAZORPAY_TEST_MODE_ENABLED` defaults to false. The webhook route deliberately returns HTTP 503 until durable, idempotent reconciliation is implemented and verified; it must never acknowledge an unrecorded payment.
+
+1. Create a Razorpay account and switch its dashboard to **Test Mode**. Create monthly INR provider plans matching the approved Starter, Growth and Pro amounts. Record each provider plan ID in a secret manager or deployment configuration; do not store keys or secrets on this mounted project filesystem.
+2. Configure a test-mode webhook for subscription lifecycle and payment events. Razorpay signs the raw request body with the webhook secret in `X-Razorpay-Signature` and supplies `x-razorpay-event-id` for duplicate detection. The current adapter verifies the signature and parses recognized events, but does not persist them.
+3. Implement a narrow database reconciliation transaction keyed by provider event ID. Link provider subscription IDs to an existing tenant subscription before accepting events. Validate plan, amount, currency, subscription identity, event order and status transition. Record captured/refunded payments and subscription history atomically; return 2xx only after commit. A duplicate event must return the prior result without another charge record.
+4. Add an owner-initiated checkout route that validates the active organization and approved plan on the server, uses a test-mode provider plan ID, and creates a bounded subscription. The browser must never receive the key secret or webhook secret. Do not grant paid entitlements from a browser callback alone.
+5. Run test-mode checkout, authorization, first charge, renewal, failed charge, cancellation, refund, duplicate webhook, reordered webhook and cross-tenant isolation tests against the actual sandbox. Keep the feature flag off until those tests pass and the reviewed release is ready.
+
+No production payment keys or real charges are needed for development verification. See Razorpay's [test subscription guide](https://razorpay.com/docs/payments/subscriptions/test/) and [webhook guidance](https://razorpay.com/docs/webhooks/).
