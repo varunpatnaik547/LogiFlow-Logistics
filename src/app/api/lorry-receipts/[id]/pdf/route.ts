@@ -2,11 +2,22 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { PDFDocument, rgb } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
-import { requireMembership } from '@/lib/auth';
+import { requireUser } from '@/lib/auth';
+import { can, type Role } from '@/lib/permissions';
 const safe=(value:unknown)=>String(value??'—').replace(/[\r\n\t]/g,' ').slice(0,180);
 export async function GET(_request:Request,{params}:{params:Promise<{id:string}>}){
- const {supabase,organizationId}=await requireMembership('bookings.read');const id=(await params).id;
+ const {supabase,user}=await requireUser();const id=(await params).id;
  if(!/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(id))return new Response('Not found',{status:404});
+ const {data:profile}=await supabase.from('profiles').select('active_organization_id').eq('id',user.id).single();
+ const organizationId=profile?.active_organization_id;
+ if(!organizationId)return new Response('Not found',{status:404});
+ const {data:membership}=await supabase.from('organization_members').select('role,status').eq('organization_id',organizationId).eq('user_id',user.id).single();
+ if(!membership||membership.status!=='active')return new Response('Not found',{status:404});
+ if(!can(membership.role as Role,'bookings.read')){
+  if(membership.role!=='customer')return new Response('Not found',{status:404});
+  const {data:allowed,error:checkError}=await supabase.rpc('customer_can_download_lr',{p_org:organizationId,p_lr:id});
+  if(checkError||!allowed)return new Response('Not found',{status:404});
+ }
  const [{data:lr},{data:org}]=await Promise.all([supabase.from('lorry_receipts').select('*').eq('organization_id',organizationId).eq('id',id).single(),supabase.from('organizations').select('name,city,state,phone').eq('id',organizationId).single()]);
  if(!lr)return new Response('Not found',{status:404});
  const pdf=await PDFDocument.create();pdf.registerFontkit(fontkit);const bytes=await readFile(path.join(process.cwd(),'assets/fonts/NotoSansDevanagari-Regular.ttf'));const font=await pdf.embedFont(bytes);const page=pdf.addPage([595,842]);

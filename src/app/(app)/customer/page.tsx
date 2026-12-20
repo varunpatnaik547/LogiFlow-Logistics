@@ -1,0 +1,16 @@
+import { requireMembership } from '@/lib/auth';
+
+type Shipment = { booking_id: string; booking_number: string; booking_date: string; booking_status: string; origin: string; destination: string; expected_delivery: string | null; trip_number: string | null; trip_status: string | null; planned_arrival: string | null; lr_id: string | null; lr_number: string | null; pod_id: string | null };
+type Invoice = { invoice_id: string; invoice_number: string; invoice_date: string; due_date: string; total: string; amount_paid: string; credit_total: string; outstanding: string; display_status: string };
+
+export default async function CustomerPortal() {
+  const { supabase, organizationId } = await requireMembership('customer.shipments.read');
+  const [{ data: shipments, error: shipmentError }, { data: invoices, error: invoiceError }] = await Promise.all([
+    supabase.rpc('customer_portal_shipments', { p_org: organizationId }),
+    supabase.rpc('customer_portal_invoices', { p_org: organizationId }),
+  ]);
+  if (shipmentError || invoiceError) return <p role="alert">Customer portal is unavailable.</p>;
+  const shipmentRows = (shipments ?? []) as Shipment[];
+  const invoiceRows = (invoices ?? []) as Invoice[];
+  return <><h1 className="text-3xl font-bold">My shipments</h1><p className="text-slate-600 mt-2">Shipment updates and estimated arrival times are shown when your transport provider has recorded them.</p><section className="space-y-4 mt-6">{shipmentRows.map((shipment, index) => <article key={`${shipment.booking_id}-${index}`} className="card p-5"><h2 className="font-semibold">{shipment.booking_number} · {shipment.booking_status.replaceAll('_', ' ')}</h2><p className="text-sm mt-2">{shipment.origin} → {shipment.destination}</p><p className="text-sm text-slate-600 mt-1">Booking: {shipment.booking_date} · Expected delivery: {shipment.expected_delivery ?? 'Pending'}</p>{shipment.trip_number && <p className="text-sm mt-2">Trip {shipment.trip_number} · {shipment.trip_status?.replaceAll('_', ' ')} · Planned arrival: {shipment.planned_arrival ? new Date(shipment.planned_arrival).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) : 'Pending'}</p>}{shipment.lr_id && <a className="text-sm text-teal-700 mt-2 block" href={`/api/lorry-receipts/${shipment.lr_id}/pdf`}>Download LR {shipment.lr_number}</a>}{shipment.pod_id && <a className="text-sm text-teal-700 mt-1 block" href={`/api/customer/pod/${shipment.pod_id}`}>Download verified proof of delivery</a>}</article>)}{!shipmentRows.length && <p className="card p-5 text-slate-600">No linked shipments are available.</p>}</section><h2 className="text-2xl font-bold mt-10">Invoices</h2><section className="space-y-3 mt-4">{invoiceRows.map(invoice => <article key={invoice.invoice_id} className="card p-4 text-sm"><strong>{invoice.invoice_number}</strong> · {invoice.display_status.replaceAll('_', ' ')}<p className="mt-1">Issued {invoice.invoice_date} · Due {invoice.due_date}</p><p>Total INR {invoice.total} · Paid INR {invoice.amount_paid} · Credit INR {invoice.credit_total} · Outstanding INR {invoice.outstanding}</p></article>)}{!invoiceRows.length && <p className="text-slate-500">No issued invoices are available.</p>}</section></>;
+}
