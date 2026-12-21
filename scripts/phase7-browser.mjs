@@ -25,6 +25,11 @@ try {
   ok(await owner.getByRole('heading', { name: /SaaS billing report/ }).count() === 1 && await owner.getByRole('heading', { name: 'Recent platform audit' }).count() === 1, 'admin sees billing report and audit');
   const disabled = await owner.request.post('/api/billing/razorpay/webhook', { data: '{}', timeout: 30000 });
   ok(disabled.status() === 503, 'Razorpay test webhook remains disabled');
+  const checkout = await owner.request.post('/api/billing/razorpay/checkout', { data: { plan: 'starter', requestKey: crypto.randomUUID() }, timeout: 30000 });
+  ok(checkout.status() === 503, 'owner checkout remains disabled without server reconciliation configuration');
+  const refund = await owner.request.post('/api/platform/refunds', { data: { paymentId: 'pay_TEST123456', amountPaise: 100, requestKey: crypto.randomUUID() }, timeout: 30000 });
+  ok(refund.status() === 503, 'platform refund remains disabled without server reconciliation configuration');
+  ok(await owner.getByRole('button', { name: /Subscribe to/ }).count() === 0, 'checkout buttons are hidden while disabled');
   const other = await browser.newPage({ baseURL: process.env.TEST_APP_URL || 'http://localhost:3006' });
   await signIn(other, users.c);
   await other.goto('/platform');

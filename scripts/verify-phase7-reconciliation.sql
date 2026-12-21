@@ -1,0 +1,57 @@
+begin;
+select set_config('request.jwt.claim.role','service_role',true);
+do $$
+declare v_intent uuid; v_org uuid; v_status text; v_count bigint; v_result text; v_refund_request uuid;
+begin
+ select id,organization_id into v_intent,v_org from public.billing_checkout_intents
+ where plan_code='starter' and status='pending' order by created_at desc limit 1;
+ if v_intent is null then raise exception 'Checkout fixture unavailable'; end if;
+ if not public.claim_billing_checkout_creation(v_intent) then raise exception 'Claim failed'; end if;
+ if public.claim_billing_checkout_creation(v_intent) then raise exception 'Duplicate claim succeeded'; end if;
+ perform public.bind_billing_provider_subscription(v_intent,'plan_TEST123456','sub_TEST123456');
+ v_result:=public.reconcile_razorpay_webhook('evt_ACTIVATE123','aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa','subscription.activated','sub_TEST123456','plan_TEST123456',null,null,null,null,now(),now()+interval '1 month',now()-interval '3 minutes');
+ if v_result<>'processed' then raise exception 'Activation failed'; end if;
+ select status into v_status from public.organization_subscriptions where organization_id=v_org;
+ if v_status<>'active' then raise exception 'Paid activation missing'; end if;
+ v_result:=public.reconcile_razorpay_webhook('evt_CAPTURE1234','bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb','subscription.charged','sub_TEST123456','plan_TEST123456','pay_TEST123456',null,99900,'INR',now(),now()+interval '1 month',now()-interval '2 minutes');
+ if v_result<>'processed' then raise exception 'Charge failed'; end if;
+ v_result:=public.reconcile_razorpay_webhook('evt_CAPTURE1234','bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb','subscription.charged','sub_TEST123456','plan_TEST123456','pay_TEST123456',null,99900,'INR',now(),now()+interval '1 month',now()-interval '2 minutes');
+ if v_result<>'duplicate' then raise exception 'Duplicate event was not idempotent'; end if;
+ select count(*) into v_count from public.saas_billing_events where organization_id=v_org and provider_payment_id='pay_TEST123456' and event_type='payment.captured';
+ if v_count<>1 then raise exception 'Charge ledger duplicated'; end if;
+ v_result:=public.reconcile_razorpay_webhook('evt_RENEWAL1234','abababababababababababababababababababababababababababababababab','subscription.charged','sub_TEST123456','plan_TEST123456','pay_RENEW123456',null,99900,'INR',now()+interval '1 month',now()+interval '2 months',now()-interval '90 seconds');
+ if v_result<>'processed' then raise exception 'Renewal failed'; end if;
+ select count(*) into v_count from public.saas_billing_events where organization_id=v_org and event_type='payment.captured';
+ if v_count<>2 then raise exception 'Renewal ledger missing'; end if;
+ perform set_config('request.jwt.claim.sub',(select user_id::text from public.platform_admins where active order by granted_at limit 1),true);
+ v_refund_request:=public.platform_begin_refund('pay_TEST123456',25000,'00000000-0000-4000-8000-000000000007');
+ if v_refund_request<>public.platform_begin_refund('pay_TEST123456',25000,'00000000-0000-4000-8000-000000000007') then raise exception 'Refund request replay changed identity'; end if;
+ perform public.bind_razorpay_refund(v_refund_request,'rfnd_TEST123456');
+ v_result:=public.reconcile_razorpay_webhook('evt_REFUND12345','cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc','refund.processed',null,null,'pay_TEST123456','rfnd_TEST123456',25000,'INR',null,null,now()-interval '1 minute');
+ if v_result<>'processed' then raise exception 'Refund failed'; end if;
+ select status into v_status from public.saas_refund_requests where id=v_refund_request;
+ if v_status<>'processed' then raise exception 'Refund request did not reconcile'; end if;
+ select count(*) into v_count from public.saas_billing_events where organization_id=v_org and provider_refund_id='rfnd_TEST123456';
+ if v_count<>1 then raise exception 'Refund ledger missing'; end if;
+ begin
+  perform public.reconcile_razorpay_webhook('evt_OVERREFUND1','dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd','refund.processed',null,null,'pay_TEST123456','rfnd_OTHER123456',80000,'INR',null,null,now());
+  raise exception 'Overrefund was accepted';
+ exception when sqlstate 'P0001' then null;
+ end;
+ v_refund_request:=public.platform_begin_refund('pay_TEST123456',10000,'00000000-0000-4000-8000-000000000008');
+ perform public.bind_razorpay_refund(v_refund_request,'rfnd_FAIL123456');
+ v_result:=public.reconcile_razorpay_failed_refund('evt_FAILED1234','ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff','pay_TEST123456','rfnd_FAIL123456',10000,'INR',now());
+ if v_result<>'processed' then raise exception 'Failed refund event was not recorded'; end if;
+ select status into v_status from public.saas_refund_requests where id=v_refund_request;
+ if v_status<>'failed' then raise exception 'Failed refund request still reserves balance'; end if;
+ v_result:=public.reconcile_razorpay_webhook('evt_STALE12345','eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee','subscription.halted','sub_TEST123456','plan_TEST123456',null,null,null,null,null,null,now()-interval '4 minutes');
+ if v_result<>'stale' then raise exception 'Stale event not ignored'; end if;
+ select status into v_status from public.organization_subscriptions where organization_id=v_org;
+ if v_status<>'active' then raise exception 'Stale event changed state'; end if;
+ v_result:=public.reconcile_razorpay_webhook('evt_CANCEL12345','cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd','subscription.cancelled','sub_TEST123456','plan_TEST123456',null,null,null,null,null,null,now());
+ if v_result<>'processed' then raise exception 'Cancellation failed'; end if;
+ select status into v_status from public.organization_subscriptions where organization_id=v_org;
+ if v_status<>'canceled' then raise exception 'Cancellation did not revoke subscription'; end if;
+ raise notice 'PASS durable webhook activation, charge, renewal, duplicate, refund, failed refund, overrefund, stale event and cancellation rollback checks';
+end $$;
+rollback;

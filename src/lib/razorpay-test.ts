@@ -38,9 +38,9 @@ export async function createRazorpayTestSubscription(
   return id;
 }
 
-export function verifyRazorpaySignature(rawBody: string, signature: string | null, secret: string): boolean {
+export function verifyRazorpaySignature(rawBody: string | Buffer, signature: string | null, secret: string): boolean {
   if (!signature || !/^[0-9a-f]{64}$/i.test(signature) || !secret) return false;
-  const expected = createHmac('sha256', secret).update(rawBody, 'utf8').digest();
+  const expected = createHmac('sha256', secret).update(rawBody).digest();
   const supplied = Buffer.from(signature, 'hex');
   return supplied.length === expected.length && timingSafeEqual(supplied, expected);
 }
