@@ -27,3 +27,9 @@ For a local callback, start the production app on `127.0.0.1:3006` with the exte
 3. Run normal-owner checkout, authorization, first charge, renewal, failed charge, cancellation, refund, duplicate webhook, reordered webhook and cross-tenant tests against the actual sandbox. The checkout callback verifies payment signature and fetches provider status but does not grant paid access; a signed and committed webhook does. Keep live keys and real payments disabled.
 
 No production payment keys or real charges are needed for development verification. See Razorpay's [test subscription guide](https://razorpay.com/docs/payments/subscriptions/test/) and [webhook guidance](https://razorpay.com/docs/webhooks/).
+
+## Vercel Test Mode callback
+
+For a Vercel deployment connected to GitHub, push the verified billing commit to the deployed branch first. In Vercel Project Settings → Environment Variables, set the following in the deployed environment: `RAZORPAY_TEST_MODE_ENABLED=true`, `RAZORPAY_CHECKOUT_ENABLED=false`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, the three `RAZORPAY_*_PLAN_ID` values, and `SUPABASE_SERVICE_ROLE_KEY`. The Supabase URL and public key must target the confirmed disposable development project. Copy secret values locally from the protected external file into Vercel's secret fields; never put them in `.env.local`, Git, logs, or chat. Redeploy after changing environment variables.
+
+Before triggering a new provider event, send an unsigned POST with `{}` to the deployed `/api/billing/razorpay/webhook`: HTTP 401 means the test-only handler is active and rejecting the missing signature. HTTP 404 means the route is absent from the deployed commit; HTTP 503 means the server configuration is incomplete. Keep checkout disabled while testing webhook delivery and reconciliation.
