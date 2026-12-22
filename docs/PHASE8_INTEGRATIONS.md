@@ -5,7 +5,7 @@ Phase 8 is in progress. Phase 7 remains open; Vercel checkout stays disabled. No
 ## Implementation order
 
 1. Maintain tenant-scoped in-app notifications and user preferences. Delivery uses an idempotent private queue. Real driver transitions, normal-session isolation, preference suppression, transient failure handling, scheduled retry and duplicate suppression have been tested on the confirmed development database.
-2. Add a map view for existing driver-reported trip points, then an optional mapping adapter after the provider and usage terms are approved. Coordinates must be requested only for authorized trips and must not be sent to a third party by default.
+2. Maintain the local schematic view for existing driver-reported trip points, with a paginated history and freshness indicator. Coordinates are requested only for authorized trips and are not sent to a third party. An optional mapping adapter requires separate provider and usage-term approval.
 3. Add GPS provider ingestion behind a disabled flag. Require an authenticated provider request, map the provider vehicle to one tenant, validate coordinates and timestamps, deduplicate observations, and store raw provider identifiers separately from customer-facing tracking. Do not claim continuous tracking from the browser PWA.
 4. Add email, WhatsApp Business and push adapters behind separate disabled flags. Queue only approved message templates, respect notification preferences, avoid customer contact data in logs, and record delivery outcomes for retry and audit.
 5. Add an e-way bill adapter only after a provider and legal workflow are approved. Keep business records and provider references scoped to the organization; validate that the user has the role required for issuance or cancellation.
