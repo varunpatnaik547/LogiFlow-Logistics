@@ -24,10 +24,16 @@ try {
   if (!orgA || !orgC || orgA === orgC) throw Error('Two independent organizations required');
   const own = await savePreference(a, orgA, sa.data.user.id);
   ok(!own.error && own.data.enabled, 'owner saves own tenant notification preference');
+  const off = await a.from('notification_preferences').update({ enabled: false, updated_at: new Date().toISOString() }).eq('organization_id', orgA).eq('user_id', sa.data.user.id).eq('kind', 'trip_status').select('enabled').single();
+  ok(!off.error && off.data.enabled === false, 'owner can disable own trip notifications');
   const foreignRead = await c.from('notification_preferences').select('kind').eq('organization_id', orgA).eq('user_id', sa.data.user.id);
   ok(!foreignRead.error && foreignRead.data.length === 0, 'independent tenant cannot read preference');
   const foreignWrite = await c.from('notification_preferences').insert({ organization_id: orgA, user_id: sa.data.user.id, kind: 'trip_status', enabled: false });
   ok(Boolean(foreignWrite.error), 'independent tenant cannot change preference');
+  const foreignUpdate = await c.from('notification_preferences').update({ enabled: true }).eq('organization_id', orgA).eq('user_id', sa.data.user.id).eq('kind', 'trip_status').select('enabled');
+  ok(!foreignUpdate.error && foreignUpdate.data.length === 0, 'independent tenant cannot update preference');
+  const restore = await savePreference(a, orgA, sa.data.user.id);
+  ok(!restore.error && restore.data.enabled, 'owner can reenable own trip notifications');
   const otherOwn = await savePreference(c, orgC, sc.data.user.id);
   ok(!otherOwn.error && otherOwn.data.enabled, 'independent tenant has its own preference');
   const directNotification = await a.from('notifications').insert({ organization_id: orgA, user_id: sa.data.user.id, kind: 'trip_status', source_event_id: crypto.randomUUID(), title: 'Forged', body: 'Forged', target_path: `/trips/${crypto.randomUUID()}` });
