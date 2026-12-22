@@ -1,10 +1,10 @@
 # Phase 8 integration foundation
 
-Phase 8 is in progress. Phase 7 remains open; Vercel checkout stays disabled. No external notification, GPS, map or e-way provider is enabled. The first development migration adds tenant-scoped in-app notification records and preferences for trip status events.
+Phase 8 is in progress. Phase 7 remains open; Vercel checkout stays disabled. No external notification, GPS, map or e-way provider is enabled. The development database has tenant-scoped in-app notifications, preferences and a private outbox for trip status events. The outbox processes immediately on new events and retries due jobs every minute through `pg_cron`.
 
 ## Implementation order
 
-1. Add tenant-scoped in-app notifications and user preferences. Deliver from database events through an idempotent queue. Test recipient authorization, cross-tenant isolation, retries and duplicate suppression with normal authenticated sessions.
+1. Maintain tenant-scoped in-app notifications and user preferences. Delivery uses an idempotent private queue. Real driver transitions, normal-session isolation, preference suppression, transient failure handling, scheduled retry and duplicate suppression have been tested on the confirmed development database.
 2. Add a map view for existing driver-reported trip points, then an optional mapping adapter after the provider and usage terms are approved. Coordinates must be requested only for authorized trips and must not be sent to a third party by default.
 3. Add GPS provider ingestion behind a disabled flag. Require an authenticated provider request, map the provider vehicle to one tenant, validate coordinates and timestamps, deduplicate observations, and store raw provider identifiers separately from customer-facing tracking. Do not claim continuous tracking from the browser PWA.
 4. Add email, WhatsApp Business and push adapters behind separate disabled flags. Queue only approved message templates, respect notification preferences, avoid customer contact data in logs, and record delivery outcomes for retry and audit.
