@@ -83,7 +83,7 @@ export function providerPlanId(code: string, env: NodeJS.ProcessEnv = process.en
 
 export async function razorpayRequest(path: string, options: { method?: 'GET' | 'POST'; body?: Json; refundIdempotencyKey?: string } = {}, send: typeof fetch = fetch, env: NodeJS.ProcessEnv = process.env): Promise<Json> {
   if (!razorpaySecretsReady(env)) throw Error('Razorpay test mode unavailable');
-  if (!/^\/(?:plans|subscriptions|payments)(?:\/[A-Za-z0-9_]+){0,3}$/.test(path)) throw Error('Invalid provider path');
+  if (!/^\/(?:plans|subscriptions|payments|invoices)(?:\/[A-Za-z0-9_]+){0,3}$/.test(path)) throw Error('Invalid provider path');
   if (options.refundIdempotencyKey && (!/^\/[A-Za-z0-9_]+\/pay_[A-Za-z0-9]+\/refund$/.test(path) || !/^[A-Za-z0-9_-]{10,128}$/.test(options.refundIdempotencyKey))) throw Error('Invalid refund idempotency request');
   const response = await send(`https://api.razorpay.com/v1${path}`, {
     method: options.method ?? 'GET',
